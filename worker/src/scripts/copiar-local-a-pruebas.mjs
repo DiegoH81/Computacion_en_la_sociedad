@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values: options } = parseArgs({
 	options: {
+		'origen': { type: 'string' },
 		'destino-local': { type: 'string' },
 		produccion: { type: 'boolean', default: false },
 	},
@@ -30,6 +31,11 @@ function stop(message, result)
 	process.exit(1);
 }
 
+// --origen: otra carpeta con su wrangler.jsonc y su base. Si está incompleta, wrangler leería sin avisar
+// la base local de desarrollo.
+if (options.origen && !(existsSync(path.join(options.origen, 'wrangler.jsonc')) && existsSync(path.join(options.origen, '.wrangler/state/v3/d1'))))
+	stop(`La carpeta ${options.origen} no tiene una base para copiar.`);
+
 const directory = mkdtempSync(path.join(tmpdir(), 'prelatura-copia-'));
 const exported = path.join(directory, 'local.sql');
 const copy = path.join(directory, 'copia.sql');
@@ -37,7 +43,8 @@ const copy = path.join(directory, 'copia.sql');
 try
 {
 	// 1. Los datos de la base local, sin la estructura.
-	const export_result = wrangler(`d1 export prelatura-db --local --no-schema --output="${exported}"`);
+	const source = options.origen ? `--cwd "${path.resolve(options.origen)}"` : '';
+	const export_result = wrangler(`d1 export prelatura-db --local ${source} --no-schema --output="${exported}"`);
 	if (export_result.status !== 0)
 		stop('No se pudo leer la base local.', export_result);
 

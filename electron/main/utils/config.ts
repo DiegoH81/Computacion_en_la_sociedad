@@ -17,7 +17,7 @@ export const SYNC_KEYS =
 	data_version: 'version_datos',
 } as const;
 
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 export const PAGE_SIZE = 20;
 export const MAX_LOGO_LENGTH = 400_000;

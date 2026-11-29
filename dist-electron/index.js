@@ -1064,7 +1064,7 @@ function $n() {
 	return Pn(n.getPath("userData"));
 }
 function er(e) {
-	return Number(ht(e, L.data_version) ?? 0) >= 2 ? !1 : e.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() > 0;
+	return Number(ht(e, L.data_version) ?? 0) >= 3 ? !1 : e.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() > 0;
 }
 function tr(e) {
 	let t = Bn(e, Qn);
@@ -1072,7 +1072,7 @@ function tr(e) {
 }
 function nr() {
 	let e = tr($n());
-	e.status === "open" ? (U(e.db, L.data_version, "2"), Gn = e.db, Kn = e.key) : e.status === "needs-recovery" ? (qn = !0, Jn = "La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.") : Jn = e.message;
+	e.status === "open" ? (U(e.db, L.data_version, "3"), Gn = e.db, Kn = e.key) : e.status === "needs-recovery" ? (qn = !0, Jn = "La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.") : Jn = e.message;
 }
 function W() {
 	if (!Gn) throw new R(Jn, 503);
@@ -1085,7 +1085,7 @@ function ir() {
 	return qn;
 }
 function ar(e, t) {
-	U(e, L.data_version, "2"), Gn = e, Kn = t, qn = !1;
+	U(e, L.data_version, "3"), Gn = e, Kn = t, qn = !1;
 }
 function or() {
 	Gn?.close(), Gn = null, Kn = null;
