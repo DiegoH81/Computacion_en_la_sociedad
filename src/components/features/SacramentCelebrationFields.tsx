@@ -12,7 +12,7 @@ interface SacramentCelebrationFieldsProps {
   record: Baptism;
   onChange: (record: Baptism) => void;
   priestOptions: Minister[];
-  onSearchPriest: (query: string) => void;
+  onSearchPriest: (query: string) => Promise<Minister[] | null>;
   isSearchingPriests: boolean;
   notesOpen: boolean;
   onToggleNotes: () => void;
@@ -41,7 +41,7 @@ export function SacramentCelebrationFields({
           onChange={(v) => onChange({ ...record, sacramento: { ...sacramento, fecha_evento: v } })}
         />
       </StackedFormField>
-      <StackedFormField label="Celebrante">
+      <StackedFormField label="Celebrante" isGroup>
         <PriestSelector
           value={sacramento.ministro_id}
           onSelect={(id) => onChange({ ...record, sacramento: { ...sacramento, ministro_id: id } })}

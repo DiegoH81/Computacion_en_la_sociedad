@@ -358,6 +358,19 @@ describe('búsqueda', () => {
     expect(search({ pagina: 2 })).toHaveLength(5);
     expect(search({ orden: '1; DROP TABLE personas' } as unknown as SearchFilters)).toHaveLength(20);
   });
+
+  it('por defecto ordena por libro, folio y registro, como números y sin la letra del libro', () => {
+    const add = (libro: string, folio: string, numero: string, fecha_evento: string | null) =>
+      create_person_sacrament(db, 'bautismo', parish1, baptismInput({ sacramento: { libro, folio, numero, fecha_evento }, persona: { nombres: `${libro}-${folio}-${numero}` } }));
+    add('M61', '9', '2', '1982-01-01');
+    add('M61', '10', '1', '1990-01-01');
+    add('M2', '1', '1', '2017-01-01');
+    add('M61', '9', '10', '1983-01-01');
+    add('M38/60', '5', '5', '1958-01-01');
+
+    expect(names({ direccion: 'desc' })).toEqual(['M2-1-1', 'M61-10-1', 'M61-9-10', 'M61-9-2', 'M38/60-5-5']);
+    expect(names({ orden: 'libro', direccion: 'asc' })).toEqual(['M38/60-5-5', 'M61-9-2', 'M61-9-10', 'M61-10-1', 'M2-1-1']);
+  });
 });
 
 describe('matrimonios', () => {
@@ -391,17 +404,31 @@ describe('matrimonios', () => {
 });
 
 describe('índice de sacramentos', () => {
-  it('lista libros y entradas vigentes en orden alfabético, con una línea por cónyuge', () => {
+  it('lista libros y entradas vigentes en orden alfabético, con una línea por matrimonio', () => {
     create_marriage(db, parish1, marriageInput());
     const annulled = create_marriage(db, parish1, marriageInput({ sacramento: { libro: '9' } }));
     annul_sacrament(db, parish1, annulled, 'Error');
 
     expect(list_index_books(db, parish1, 'matrimonio', 1)).toEqual(['5']);
     expect(get_index_entries(db, parish1, 'matrimonio', 1, null)).toEqual([
-      { nombres: 'Braulio', apellido_paterno: 'Guido', apellido_materno: 'Alvaro', libro: '5', folio: '3', numero: '20' },
-      { nombres: 'Maria', apellido_paterno: 'Torres', apellido_materno: 'Rios', libro: '5', folio: '3', numero: '20' },
+      {
+        nombres: 'Braulio', apellido_paterno: 'Guido', apellido_materno: 'Alvaro',
+        conyuge: { nombres: 'Maria', apellido_paterno: 'Torres', apellido_materno: 'Rios' },
+        libro: '5', folio: '3', numero: '20',
+      },
     ]);
     expect(get_index_entries(db, parish1, 'matrimonio', 1, 'no-existe')).toEqual([]);
+  });
+
+  it('lista los libros del más reciente al más antiguo, por la fecha en que empiezan', () => {
+    const book = (libro: string, fecha_evento: string | null) =>
+      create_marriage(db, parish1, marriageInput({ sacramento: { libro, folio: '1', numero: '1', fecha_evento } }));
+    book('M61', '1982-09-25');
+    book('M2', '2017-09-30');
+    book('M38/60', '1958-10-02');
+    book('M3', null);
+
+    expect(list_index_books(db, parish1, 'matrimonio', 1)).toEqual(['M3', 'M2', 'M61', 'M38/60']);
   });
 
   it('solo se imprime el índice de la propia parroquia, salvo un admin', () => {

@@ -33,7 +33,7 @@ interface PersonSacramentFormProps {
   onCancel: () => void;
   isLoading: boolean;
   priestOptions: Minister[];
-  onSearchPriest: (query: string) => void;
+  onSearchPriest: (query: string) => Promise<Minister[] | null>;
   isSearchingPriests: boolean;
   /** Un usuario (ayudante) que edita: no modifica la partida, pide los cambios. */
   onlyCorrections?: boolean;

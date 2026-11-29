@@ -357,15 +357,12 @@ function describe(db: LocalDatabase, row: QueueRow): string
 
 export function read_queue_summary(db: LocalDatabase)
 {
-	const counts = db.prepare('SELECT estado, COUNT(*) AS total FROM sync_cola GROUP BY estado').all() as { estado: QueueRow['estado']; total: number }[];
+	const rows = db.prepare('SELECT * FROM sync_cola ORDER BY id').all() as QueueRow[];
+	const own = rows.filter((row) => row.entidad === 'usuario' || waits_for_account(db, row) || can_push(db, row));
 
-	const count_of = (state: QueueRow['estado']): number =>
-	{
-		const row = counts.find((item) => item.estado === state);
-		return row ? row.total : 0;
-	};
+	const count_of = (state: QueueRow['estado']): number => own.filter((row) => row.estado === state).length;
 
-	const problems = db.prepare(`SELECT * FROM sync_cola WHERE estado <> 'pendiente' ORDER BY id`).all() as QueueRow[];
+	const problems = own.filter((row) => row.estado !== 'pendiente');
 
 	const items: SyncItem[] = problems.map((row) => ({
 		entidad: row.entidad,
@@ -379,6 +376,7 @@ export function read_queue_summary(db: LocalDatabase)
 		pendientes: count_of('pendiente'),
 		conflictos: count_of('conflicto'),
 		rechazados: count_of('rechazado'),
+		de_otras_cuentas: rows.length - own.length,
 		ultima_sync: get_sync_value(db, SYNC_KEYS.last_sync),
 		aviso: get_sync_value(db, SYNC_KEYS.notice),
 		items: items,

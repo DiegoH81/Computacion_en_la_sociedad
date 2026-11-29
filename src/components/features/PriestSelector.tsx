@@ -2,15 +2,35 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Minister } from '../../../shared/models';
 import { createPriest, ministerName } from '../../controllers/PriestController';
+import { celebrantName } from '../../lib/printFields';
 import { emptyMinister } from '../../lib/emptyRecords';
 import { PriestFormModal } from './PriestFormModal';
 
 interface PriestSelectorProps {
   value: number | null;
-  onSelect: (priestId: number) => void;
-  onSearch: (query: string) => void;
+  onSelect: (priestId: number | null) => void;
+  /** Busca y devuelve lo encontrado, o null si no se pudo buscar. */
+  onSearch: (query: string) => Promise<Minister[] | null>;
   options: Minister[];
   isLoading: boolean;
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// El que más se parece a lo escrito: el que tiene más palabras del nombre que empiezan como las
+// escritas. Si ninguno destaca, el primero de la lista.
+function bestMatch(written: string, found: Minister[]): Minister | undefined {
+  const writtenWords = plain(written).split(/\s+/).filter(Boolean);
+  const score = (minister: Minister) => {
+    const words = plain(ministerName(minister)).split(/\s+/);
+    return writtenWords.filter((writtenWord) => words.some((word) => word.startsWith(writtenWord))).length;
+  };
+
+  let best = found[0];
+  for (const minister of found) {
+    if (score(minister) > score(best)) best = minister;
+  }
+  return best;
 }
 
 export function PriestSelector({
@@ -20,41 +40,82 @@ export function PriestSelector({
   options,
   isLoading,
 }: PriestSelectorProps) {
-  const [query, setQuery] = useState('');
+  // Lo escrito desde que se abrió la lista; null si no se escribió nada.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Minister | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const boxRef = useRef<HTMLDivElement>(null);
+  const lastSearch = useRef<Promise<Minister[] | null> | null>(null);
+  // La búsqueda termina después: hay que avisar al formulario como está en ese momento.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  });
 
-  const selectedOption = options.find((option) => option.id === value);
+  // El elegido puede no estar entre los resultados de una búsqueda nueva: se recuerda aparte.
+  const selected = options.find((option) => option.id === value) ?? (picked && picked.id === value ? picked : undefined);
+
+  let text = typed ?? '';
+  if (typed === null && selected) text = isOpen ? ministerName(selected) : celebrantName(selected);
+
+  function open() {
+    if (isOpen) return;
+    if (selected) setPicked(selected);
+    setIsOpen(true);
+    lastSearch.current = onSearch(selected ? ministerName(selected) : '');
+  }
 
   function close() {
     setIsOpen(false);
-    if (selectedOption) setQuery(ministerName(selectedOption));
+    setTyped(null);
   }
 
-  // Un clic fuera del selector cierra la lista (y el campo vuelve a mostrar el celebrante elegido).
+  function choose(minister: Minister | undefined) {
+    setPicked(minister ?? null);
+    onSelectRef.current(minister?.id ?? null);
+  }
+
+  // Al salir del selector: si se escribió algo, queda elegido el que más se parece. Si no se
+  // encontró ninguno (o se borró el campo) queda sin celebrante. Sin escribir, no cambia nada.
+  async function leave() {
+    if (!isOpen) return;
+    const written = typed?.trim();
+    const search = lastSearch.current;
+    close();
+
+    if (written === undefined) return;
+    if (written === '') {
+      choose(undefined);
+      return;
+    }
+
+    const found = await search;
+    if (found) choose(bestMatch(written, found));
+  }
+
+  // Un clic fuera del selector cierra la lista.
   useEffect(() => {
     if (!isOpen || isCreating) return;
     function handleOutside(event: MouseEvent) {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) close();
+      if (boxRef.current && !boxRef.current.contains(event.target as Node)) void leave();
     }
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   });
 
   function handleQueryChange(newQuery: string) {
-    setQuery(newQuery);
+    setTyped(newQuery);
     setIsOpen(true);
-    onSearch(newQuery);
+    lastSearch.current = onSearch(newQuery);
   }
 
   function handleSelect(option: Minister) {
-    onSelect(option.id as number);
-    setQuery(ministerName(option));
-    setIsOpen(false);
+    choose(option);
+    close();
   }
 
   async function handleCreate(values: Minister) {
@@ -68,26 +129,38 @@ export function PriestSelector({
       return;
     }
 
-    onSelect(result.id);
-    setQuery(ministerName({ ...values, nombre: values.nombre.trim(), apellido_paterno: values.apellido_paterno.trim(), apellido_materno: values.apellido_materno.trim() }));
-    setIsOpen(false);
+    choose({
+      ...values,
+      id: result.id,
+      nombre: values.nombre.trim(),
+      apellido_paterno: values.apellido_paterno.trim(),
+      apellido_materno: values.apellido_materno.trim(),
+    });
+    close();
     setIsCreating(false);
   }
 
   return (
-    <div ref={boxRef} className="relative">
+    <div
+      ref={boxRef}
+      className="relative"
+      // Salir con la tecla Tab. El clic afuera se atiende arriba.
+      onBlur={(e) => {
+        if (!isCreating && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) void leave();
+      }}
+    >
       <input
         type="text"
-        value={isOpen ? query : (selectedOption ? ministerName(selectedOption) : query)}
+        aria-label="Celebrante"
+        value={text}
         onChange={(e) => handleQueryChange(e.target.value)}
-        onFocus={() => {
-          setIsOpen(true);
-          onSearch(query);
-        }}
+        onFocus={open}
+        onClick={open}
         onKeyDown={(e) => {
+          // Escape cierra sin cambiar el celebrante.
           if (e.key === 'Escape') close();
         }}
-        placeholder="Buscar celebrante..."
+        placeholder="Seleccionar celebrante..."
         className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-600"
       />
 
@@ -108,7 +181,7 @@ export function PriestSelector({
                   onClick={() => handleSelect(option)}
                   className="flex w-full items-start px-3 py-2 text-left text-sm hover:bg-slate-50"
                 >
-                  <span className="font-medium text-slate-800">{ministerName(option)}</span>
+                  <span className="font-medium text-slate-800">{celebrantName(option)}</span>
                 </button>
               ))}
           </div>
@@ -126,12 +199,12 @@ export function PriestSelector({
         </div>
       )}
 
-      {/* El selector suele estar dentro de un <label>: fuera de él, un clic en el formulario no vuelve a este campo. */}
+      {/* El formulario de ministro se abre en su propia ventana, fuera del de la partida. */}
       {isCreating &&
         createPortal(
           <PriestFormModal
             mode="create"
-            initialValues={{ ...emptyMinister(), nombre: query.trim() }}
+            initialValues={{ ...emptyMinister(), nombre: typed?.trim() ?? '' }}
             errorMessage={createError}
             onSave={handleCreate}
             onCancel={() => setIsCreating(false)}

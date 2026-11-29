@@ -182,6 +182,9 @@ export type SacramentRecord = Baptism | Marriage;
 
 export type NameColumn = 'nombres' | 'apellido_paterno' | 'apellido_materno';
 
+// Las partidas también se ordenan por libro (y dentro de él por folio y registro).
+export type SortColumn = NameColumn | 'libro';
+
 // Un filtro con operador, como en el sistema anterior: "=" el valor exacto, "desde" y "hasta" incluyen
 // el valor, y "entre" usa los dos (valor y hasta).
 export type RangeOperator = '=' | 'desde' | 'hasta' | 'entre';
@@ -213,7 +216,7 @@ export interface SearchFilters
 	padrino?: string;
 	estado?: 'vigente' | 'anulado';
 	con_anotaciones?: boolean;
-	orden?: NameColumn;
+	orden?: SortColumn;
 	direccion?: 'asc' | 'desc';
 	pagina?: number;
 	parroquia_id?: number;
@@ -284,4 +287,6 @@ export interface DuplicateMatch
 	numero: string;
 }
 
-export type IndexEntry = Pick<Person, 'nombres' | 'apellido_paterno' | 'apellido_materno'> & Pick<Sacrament, 'libro' | 'folio' | 'numero'>;
+export type IndexName = Pick<Person, 'nombres' | 'apellido_paterno' | 'apellido_materno'>;
+
+export type IndexEntry = IndexName & Pick<Sacrament, 'libro' | 'folio' | 'numero'> & { conyuge?: IndexName };

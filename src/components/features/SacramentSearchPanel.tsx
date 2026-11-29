@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { NameColumn, SacramentRecord } from '../../../shared/models';
+import type { SacramentRecord, SortColumn } from '../../../shared/models';
 import { MarginalNoteBadge } from './MarginalNoteBadge';
 import { SacramentSearchForm, type SacramentSearchValues, type SearchParish } from './SacramentSearchForm';
 import { loadParishes } from '../../controllers/UserController';
@@ -54,9 +54,9 @@ interface SacramentSearchPanelProps<T extends SacramentRecord> {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  sortBy: NameColumn;
+  sortBy: SortColumn;
   sortDirection: SortDirection;
-  onSortChange: (sortBy: NameColumn, direction: SortDirection) => void;
+  onSortChange: (sortBy: SortColumn, direction: SortDirection) => void;
   onSearch: (filters: SacramentSearchValues) => void;
   /** "Padrino o madrina" o "Testigo", para la búsqueda avanzada. */
   godparentLabel: string;
@@ -155,7 +155,7 @@ export function SacramentSearchPanel<T extends SacramentRecord>({
         onClear={onClear}
       />
 
-      <SortPanel sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} />
+      <SortPanel sortBy={sortBy} sortDirection={sortDirection} onSortChange={onSortChange} withBook />
 
       <div className="col-start-1 flex flex-col gap-3 rounded-2xl bg-table-panel p-4">
         {/* containerType: así la tabla puede medir "todo el ancho visible" (100cqw). */}

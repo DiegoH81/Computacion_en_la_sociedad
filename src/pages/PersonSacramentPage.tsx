@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Baptism, Minister, NameColumn } from '../../shared/models';
+import type { Baptism, Minister, SortColumn } from '../../shared/models';
 import { MainMenuLayout } from '../components/features/MainMenuLayout';
 import { SacramentSearchPanel } from '../components/features/SacramentSearchPanel';
 import { PersonSacramentForm, type PersonSacramentType } from '../components/features/PersonSacramentForm';
@@ -26,7 +26,6 @@ const TITLES: Record<PersonSacramentType, { page: string; search: string; index:
   confirmacion: { page: 'Confirmación', search: 'Buscar partida de confirmación', index: 'confirmación' },
 };
 
-/** La página de bautismos o de confirmaciones: buscar, crear, editar, imprimir y anular partidas. */
 export function PersonSacramentPage({ tipo }: { tipo: PersonSacramentType }) {
   const navigate = useNavigate();
   const usuarioNombre = useSessionStore((state) => state.usuarioNombre);
@@ -42,15 +41,13 @@ export function PersonSacramentPage({ tipo }: { tipo: PersonSacramentType }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [sortBy, setSortBy] = useState<NameColumn>('nombres');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortBy, setSortBy] = useState<SortColumn>('libro');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [filters, setFilters] = useState<SacramentSearchValues>({});
-  // Se incrementa tras guardar o anular para volver a pedir la lista.
   const [reloadCounter, setReloadCounter] = useState(0);
 
   const [formState, setFormState] = useState<{ mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; record: Baptism }>({ mode: 'closed' });
   const [formError, setFormError] = useState<string | null>(null);
-  // La partida a anular o a rehabilitar, y cuál de las dos cosas.
   const [annulment, setAnnulment] = useState<{ id: number; mode: 'anular' | 'rehabilitar' } | null>(null);
   const [historyTargetId, setHistoryTargetId] = useState<number | null>(null);
   const [printing, setPrinting] = useState<{ record: Baptism; logo: string | null } | null>(null);
@@ -59,8 +56,6 @@ export function PersonSacramentPage({ tipo }: { tipo: PersonSacramentType }) {
   const [isSearchingPriests, setIsSearchingPriests] = useState(false);
   const lastPriestSearch = useRef(0);
 
-  // Una sola fuente de carga: cualquier cambio de filtros, página, orden o el contador de recarga
-  // vuelve a pedir la lista. Así paginar u ordenar no pierde los filtros activos.
   useEffect(() => {
     let cancelled = false;
 
@@ -70,8 +65,8 @@ export function PersonSacramentPage({ tipo }: { tipo: PersonSacramentType }) {
 
       const result = await searchSacraments<Baptism>(tipo, { ...filters, orden: sortBy, direccion: sortDirection, pagina: currentPage });
 
-      // Si mientras tanto cambió algún filtro, esta respuesta ya está vieja.
-      if (cancelled) return;
+      if (cancelled)
+        return;
 
       setIsLoading(false);
 
@@ -107,18 +102,20 @@ export function PersonSacramentPage({ tipo }: { tipo: PersonSacramentType }) {
     setCurrentPage(1);
   }
 
-  async function handleSearchPriest(query: string) {
-    if (!token) return;
+  async function handleSearchPriest(query: string): Promise<Minister[] | null> {
+    if (!token) return null;
     setIsSearchingPriests(true);
     // El celebrante es de la parroquia de la partida: la que se edita o la que se está viendo.
     const parroquia_id = formState.mode === 'edit' ? formState.record.sacramento.parroquia_id : (parroquiaActivaId ?? undefined);
     // Se escribe letra por letra: solo cuenta la respuesta de la última búsqueda.
     const searchId = ++lastPriestSearch.current;
     const result = await searchPriests({ texto: query, orden: 'nombres', direccion: 'asc', pagina: 1, parroquia_id });
-    if (searchId !== lastPriestSearch.current) return;
+    if (searchId !== lastPriestSearch.current) return null;
     setIsSearchingPriests(false);
 
-    if (result.success) setPriestOptions(result.priests ?? []);
+    if (!result.success) return null;
+    setPriestOptions(result.priests ?? []);
+    return result.priests ?? [];
   }
 
   async function handleOpenEdit(id: number) {

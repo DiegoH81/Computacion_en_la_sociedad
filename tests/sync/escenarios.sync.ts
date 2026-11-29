@@ -443,7 +443,7 @@ describe('permisos que cambian mientras una PC no tiene internet', () => {
     expect(pc.session).toMatchObject({ parish_id: 2, role: 'admin_parroquia' });
     expect(namesOf(pc, numero)).toEqual(['EnLaQuitada']);
     expect(pc.queue().rechazados).toBe(0);
-    expect(pc.queue().pendientes).toBe(1);
+    expect(pc.queue()).toMatchObject({ pendientes: 0, de_otras_cuentas: 1 });
 
     // Cuando sincroniza alguien de la Parroquia 1 en esa PC, sube.
     await pc.login(SEED.parroco1.username, SEED.parroco1.password);

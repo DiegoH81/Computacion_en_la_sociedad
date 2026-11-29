@@ -2,7 +2,7 @@ import type { IndexEntry } from '../../../shared/models';
 import type { SacramentType } from '../../../shared/sync';
 import type { LocalDatabase } from '../db/database';
 import { check_parish_read } from '../models/parish';
-import { is_sacrament_type, people_of } from '../models/sacrament';
+import { book_number_sql, book_start_sql, is_sacrament_type, people_of } from '../models/sacrament';
 import type { Session } from '../models/session';
 import { ServiceError } from '../utils/errors';
 import type { Routes } from '../utils/middleware';
@@ -24,19 +24,46 @@ export function list_index_books(db: LocalDatabase, session: Session, type: unkn
 {
 	check_request(session, type, parish_id);
 
-	const books = db
-		.prepare(`SELECT DISTINCT libro FROM sacramentos WHERE tipo = ? AND parroquia_id = ? AND estado = 'vigente'`)
+	return db
+		.prepare(
+			`SELECT s.libro FROM sacramentos s
+			 WHERE s.tipo = ? AND s.parroquia_id = ? AND s.estado = 'vigente'
+			 GROUP BY s.libro
+			 ORDER BY ${book_start_sql('s')} DESC, ${book_number_sql('s.libro')} DESC, s.libro DESC`,
+		)
 		.pluck()
 		.all(type, parish_id) as string[];
-
-	return books.sort(compare_text);
 }
 
-export function get_index_entries(db: LocalDatabase, session: Session, type: unknown, parish_id: unknown, book: string | null): IndexEntry[]
+function marriage_entries(db: LocalDatabase, parish_id: number, book: string | null): IndexEntry[]
 {
-	check_request(session, type, parish_id);
+	const rows = db
+		.prepare(
+			`SELECT c1.nombres, c1.apellido_paterno, c1.apellido_materno,
+				c2.nombres AS conyuge_nombres, c2.apellido_paterno AS conyuge_apellido_paterno, c2.apellido_materno AS conyuge_apellido_materno,
+				s.libro, s.folio, s.numero
+			 FROM matrimonios m
+			 JOIN sacramentos s ON s.id = m.sacramento_id
+			 JOIN personas c1 ON c1.id = m.conyuge_1_id
+			 JOIN personas c2 ON c2.id = m.conyuge_2_id
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)`,
+		)
+		.all(parish_id, book, book) as (IndexEntry & { conyuge_nombres: string; conyuge_apellido_paterno: string; conyuge_apellido_materno: string })[];
 
-	const entries = db
+	return rows.map((row) => ({
+		nombres: row.nombres,
+		apellido_paterno: row.apellido_paterno,
+		apellido_materno: row.apellido_materno,
+		conyuge: { nombres: row.conyuge_nombres, apellido_paterno: row.conyuge_apellido_paterno, apellido_materno: row.conyuge_apellido_materno },
+		libro: row.libro,
+		folio: row.folio,
+		numero: row.numero,
+	}));
+}
+
+function person_entries(db: LocalDatabase, type: SacramentType, parish_id: number, book: string | null): IndexEntry[]
+{
+	return db
 		.prepare(
 			`SELECT pe.nombres, pe.apellido_paterno, pe.apellido_materno, s.libro, s.folio, s.numero
 			 FROM (${people_of(type)}) sub
@@ -45,6 +72,17 @@ export function get_index_entries(db: LocalDatabase, session: Session, type: unk
 			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)`,
 		)
 		.all(parish_id, book, book) as IndexEntry[];
+}
+
+export function get_index_entries(db: LocalDatabase, session: Session, type: unknown, parish_id: unknown, book: string | null): IndexEntry[]
+{
+	check_request(session, type, parish_id);
+
+	let entries: IndexEntry[];
+	if (type === 'matrimonio')
+		entries = marriage_entries(db, parish_id as number, book);
+	else
+		entries = person_entries(db, type, parish_id as number, book);
 
 	return entries.sort((a, b) =>
 		compare_text(a.apellido_paterno, b.apellido_paterno) ||

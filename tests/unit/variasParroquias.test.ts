@@ -13,7 +13,7 @@ import { create_person_sacrament } from '../../electron/main/controllers/sacrame
 import { create_user, search_users, toggle_user_active } from '../../electron/main/controllers/users';
 import { end_session, refresh_working_parish, require_session, select_working_parish, start_session, type Session } from '../../electron/main/models/session';
 import type { RemoteOptions, RemoteRequest } from '../../electron/main/sync/online';
-import { push_pending, save_reference_data } from '../../electron/main/sync/sync';
+import { push_pending, save_reference_data, read_queue_summary } from '../../electron/main/sync/sync';
 import { baptism, TEST_MINISTER, TEST_MINISTER_2 } from './helpers/records';
 
 // 1 juan: admin y principal de la 1 · 2 rosa: admin y principal de la 2 · 3 general · 4 ana: usuario de la 1
@@ -202,7 +202,11 @@ describe('sincronizar en una PC que usan varias cuentas', () => {
     expect(sent).toEqual([]);
     expect(db.prepare('SELECT estado, motivo FROM sync_cola').get()).toEqual({ estado: 'pendiente', motivo: null });
 
+    // A las otras cuentas no se les avisa de ese cambio: solo se cuenta aparte.
+    expect(read_queue_summary(db)).toMatchObject({ pendientes: 0, de_otras_cuentas: 1 });
+
     login_as(1, 'admin_parroquia', 1);
+    expect(read_queue_summary(db)).toMatchObject({ pendientes: 1, de_otras_cuentas: 0 });
     await push_pending(db, fake_server(sent), 'token');
     expect(sent).toEqual(['bautismo']);
     expect(db.prepare('SELECT COUNT(*) FROM sync_cola').pluck().get()).toBe(0);

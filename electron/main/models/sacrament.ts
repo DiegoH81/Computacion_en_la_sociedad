@@ -7,6 +7,19 @@ import { read_minister } from './minister';
 import { check_parish_admin, read_parish } from './parish';
 import type { Session } from './session';
 
+const BOOK_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ';
+
+export function book_start_sql(alias: string): string
+{
+	return `COALESCE((SELECT MIN(b.fecha_evento) FROM sacramentos b
+		WHERE b.parroquia_id = ${alias}.parroquia_id AND b.tipo = ${alias}.tipo AND b.libro = ${alias}.libro), '9999')`;
+}
+
+export function book_number_sql(column: string): string
+{
+	return `CAST(LTRIM(${column}, '${BOOK_LETTERS}') AS INTEGER)`;
+}
+
 export function is_sacrament_type(value: unknown): value is SacramentType
 {
 	return value === 'bautismo' || value === 'confirmacion' || value === 'matrimonio';

@@ -54,7 +54,7 @@ test('bautismo: se crea, se corrige por nota marginal sin cambiar la partida, y 
   await window.getByRole('combobox', { name: 'Fecha de bautizo: año' }).selectOption('2001');
   await window.getByRole('combobox', { name: 'Fecha de bautizo: mes' }).selectOption('08');
   await window.getByRole('combobox', { name: 'Fecha de bautizo: día' }).selectOption('15');
-  await window.getByPlaceholder('Buscar celebrante...').fill('Braulio');
+  await window.getByPlaceholder('Seleccionar celebrante...').fill('Braulio');
   await window.getByRole('button', { name: /Braulio Guido/ }).click();
   await window.getByRole('button', { name: 'Añadir notas marginales' }).click();
   await window.getByRole('textbox', { name: 'Anotaciones', exact: true }).fill('Nota de bautismo');
@@ -66,7 +66,7 @@ test('bautismo: se crea, se corrige por nota marginal sin cambiar la partida, y 
   await expect(field(window, 'DNI')).toHaveValue('12345678');
   await expect(window.getByRole('textbox', { name: 'Fecha aproximada', exact: true })).toHaveValue('30');
   await expect(window.getByRole('combobox', { name: 'Fecha de bautizo: mes' })).toHaveValue('08');
-  await expect(window.getByPlaceholder('Buscar celebrante...')).toHaveValue(/Braulio Guido/);
+  await expect(window.getByPlaceholder('Seleccionar celebrante...')).toHaveValue(/Braulio Guido/);
   await expect(window.getByRole('textbox', { name: 'Anotaciones', exact: true })).toHaveValue('Nota de bautismo');
   await expect(field(window, 'Parroquia')).toHaveValue('Parroquia 1');
   await expect(window.getByRole('dialog').getByText('Fecha de registro:').locator('+ span')).not.toBeEmpty();
@@ -114,14 +114,24 @@ test('confirmación: conserva fecha aproximada y DNI, y se puede anular con moti
   await window.getByRole('combobox', { name: 'Fecha de confirmación: año' }).selectOption('2015');
   await window.getByRole('combobox', { name: 'Fecha de confirmación: mes' }).selectOption('11');
   await window.getByRole('combobox', { name: 'Fecha de confirmación: día' }).selectOption('20');
-  await window.getByPlaceholder('Buscar celebrante...').fill('Braulio');
+  await window.getByPlaceholder('Seleccionar celebrante...').fill('Braulio');
   await window.getByRole('button', { name: /Braulio Guido/ }).click();
   // Al corregir lo escrito el celebrante se sigue encontrando, y un clic afuera cierra la lista.
-  const celebrant = window.getByPlaceholder('Buscar celebrante...');
+  const celebrant = window.getByPlaceholder('Seleccionar celebrante...');
   await celebrant.fill((await celebrant.inputValue()).slice(0, -1));
   await expect(window.getByRole('button', { name: /Braulio Guido/ })).toBeVisible();
   await window.mouse.click(5, 5);
   await expect(window.getByRole('button', { name: /Braulio Guido/ })).toBeHidden();
+  await expect(celebrant).toHaveValue(/Braulio Guido/);
+  // Con algo que no encuentra a nadie queda sin celebrante; a medio escribir, queda el parecido.
+  await celebrant.fill('zzzz');
+  await expect(window.getByText('Sin resultados.')).toBeVisible();
+  await window.mouse.click(5, 5);
+  await expect(celebrant).toHaveValue('');
+  await celebrant.fill('brau');
+  // Un clic sobre el rótulo del campo cierra la lista y no la vuelve a abrir.
+  await window.getByText('Celebrante', { exact: true }).last().click();
+  await expect(window.getByRole('button', { name: '+ Crear celebrante' })).toBeHidden();
   await expect(celebrant).toHaveValue(/Braulio Guido/);
   await field(window, 'Padrino').fill('Mario');
   await window.getByRole('button', { name: 'Añadir notas marginales' }).click();
@@ -133,7 +143,7 @@ test('confirmación: conserva fecha aproximada y DNI, y se puede anular con moti
   await expect(field(window, 'DNI')).toHaveValue('87654321');
   await expect(window.getByRole('textbox', { name: 'Fecha aproximada', exact: true })).toHaveValue('15');
   await expect(window.getByRole('combobox', { name: 'Fecha de confirmación: mes' })).toHaveValue('11');
-  await expect(window.getByPlaceholder('Buscar celebrante...')).toHaveValue(/Braulio Guido/);
+  await expect(window.getByPlaceholder('Seleccionar celebrante...')).toHaveValue(/Braulio Guido/);
   await expect(field(window, 'Padrino')).toHaveValue('Mario');
   await expect(window.getByRole('textbox', { name: 'Anotaciones', exact: true })).toHaveValue('Nota de confirmación');
   await expect(field(window, 'Parroquia')).toHaveValue('Parroquia 1');
@@ -202,7 +212,7 @@ test('ministros: se crean en la PC y quedan disponibles en las partidas tras rei
   await window.getByRole('button', { name: 'Agregar ministro' }).click();
 
   await window.getByRole('button', { name: '+ Agregar', exact: true }).click();
-  await field(window, 'Título').fill('Mons.');
+  await field(window, 'Cargo').fill('Mons.');
   await field(window, 'Nombre').fill('Bartolome');
   await field(window, 'Apellido paterno').fill('Local');
   await field(window, 'Apellido materno').fill('Prueba');
@@ -218,7 +228,7 @@ test('ministros: se crean en la PC y quedan disponibles en las partidas tras rei
 
   await window.getByRole('checkbox', { name: 'Seleccionar ministro Bartolome Local' }).click();
   await window.getByRole('button', { name: 'Editar', exact: true }).click();
-  await expect(field(window, 'Título')).toHaveValue('Mons.');
+  await expect(field(window, 'Cargo')).toHaveValue('Mons.');
 
   await window.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(window.getByRole('alertdialog')).toBeVisible();
@@ -322,7 +332,7 @@ test('celebrante: se crea desde la partida, sin perder lo escrito, y queda selec
   await field(window, 'Apellido materno').fill('Paz');
 
   // Al abrir la lista solo aparecen los celebrantes de la parroquia actual.
-  const celebrante = window.getByPlaceholder('Buscar celebrante...');
+  const celebrante = window.getByPlaceholder('Seleccionar celebrante...');
   await celebrante.click();
   await expect(window.getByRole('button', { name: /Braulio Guido/ })).toBeVisible();
   await expect(window.getByRole('button', { name: /Manuel Torres/ })).toHaveCount(0);
@@ -718,7 +728,7 @@ test('importación: el Excel del sistema anterior se revisa, se importa una sola
   await expect(window.getByRole('row', { name: /TOMAS/ })).toContainText('M61');
   await window.getByRole('checkbox', { name: 'Seleccionar partida 9003' }).click();
   await window.getByRole('button', { name: 'Editar' }).click();
-  await expect(window.getByPlaceholder('Buscar celebrante...')).toHaveValue(/PEDRO RAMOS DIAZ/);
+  await expect(window.getByPlaceholder('Seleccionar celebrante...')).toHaveValue(/PEDRO RAMOS DIAZ/);
 });
 
 test('guardar e imprimir: valida, guarda y abre la impresión de lo guardado, al crear y al editar', async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { A4Page, A4PrintPreview } from '../print/A4PrintPreview';
 import { loadIndexBooks, loadIndexEntries } from '../../controllers/SacramentIndexController';
-import type { IndexEntry } from '../../../shared/models';
+import type { IndexEntry, IndexName } from '../../../shared/models';
 import type { SacramentType } from '../../../shared/sync';
 
 const ROWS_PER_PAGE = 39;
@@ -11,9 +11,15 @@ const NUMBER_CELL = `${CELL} text-center`;
 
 type Loaded<T> = { key: string; data: T } | { key: string; error: string };
 
-function formatName(entry: IndexEntry): string {
+function formatName(entry: IndexName): string {
   const apellidos = `${entry.apellido_paterno} ${entry.apellido_materno}`.trim();
   return `${apellidos}, ${entry.nombres}`;
+}
+
+/** Un nombre largo se achica para que entre en su celda. */
+function NameCell({ person, longAfter }: { person: IndexName; longAfter: number }) {
+  const name = formatName(person);
+  return <td className={`${CELL} uppercase ${name.length > longAfter ? 'text-[7.5pt]' : ''}`}>{name}</td>;
 }
 
 function toPages<T>(items: T[], size: number): T[][] {
@@ -86,6 +92,10 @@ export function SacramentIndexPreview({
   const rows = current && 'data' in current ? current.data : [];
   const subtitle = book === ALL_BOOKS || book === null ? parroquiaNombre : `${parroquiaNombre} · Libro ${book}`;
 
+  // Matrimonios: una fila por matrimonio, con el esposo y la esposa (las columnas son más angostas).
+  const isMarriage = tipo === 'matrimonio';
+  const numberWidth = isMarriage ? 'w-[15mm]' : 'w-[20mm]';
+
   const pages = toPages(rows, ROWS_PER_PAGE).map((pageRows, pageIndex) => (
     <A4Page key={pageIndex} pageNumber={pageIndex + 1}>
       <h2 className="text-center text-[14pt] font-bold text-black uppercase">
@@ -96,24 +106,35 @@ export function SacramentIndexPreview({
       <table className="w-full table-fixed border-collapse text-[9pt] text-black">
         <thead>
           <tr className="a4-table-head bg-slate-300 text-[8pt] uppercase">
-            <th className={`${CELL} text-center`}>Apellidos y nombres</th>
-            <th className={`${NUMBER_CELL} w-[20mm]`}>N° libro</th>
-            <th className={`${NUMBER_CELL} w-[20mm]`}>Folio</th>
-            <th className={`${NUMBER_CELL} w-[20mm]`}>Registro</th>
+            {isMarriage ? (
+              <>
+                <th className={`${CELL} text-center`}>Esposo</th>
+                <th className={`${CELL} text-center`}>Esposa</th>
+              </>
+            ) : (
+              <th className={`${CELL} text-center`}>Apellidos y nombres</th>
+            )}
+            <th className={`${NUMBER_CELL} ${numberWidth}`}>N° libro</th>
+            <th className={`${NUMBER_CELL} ${numberWidth}`}>Folio</th>
+            <th className={`${NUMBER_CELL} ${numberWidth}`}>Registro</th>
           </tr>
         </thead>
         <tbody>
-          {pageRows.map((entry, rowIndex) => {
-            const name = formatName(entry);
-            return (
-              <tr key={rowIndex}>
-                <td className={`${CELL} uppercase ${name.length > 48 ? 'text-[7.5pt]' : ''}`}>{name}</td>
-                <td className={NUMBER_CELL}>{entry.libro}</td>
-                <td className={NUMBER_CELL}>{entry.folio}</td>
-                <td className={NUMBER_CELL}>{entry.numero}</td>
-              </tr>
-            );
-          })}
+          {pageRows.map((entry, rowIndex) => (
+            <tr key={rowIndex}>
+              {isMarriage ? (
+                <>
+                  <NameCell person={entry} longAfter={24} />
+                  <NameCell person={entry.conyuge ?? { nombres: '', apellido_paterno: '', apellido_materno: '' }} longAfter={24} />
+                </>
+              ) : (
+                <NameCell person={entry} longAfter={48} />
+              )}
+              <td className={NUMBER_CELL}>{entry.libro}</td>
+              <td className={NUMBER_CELL}>{entry.folio}</td>
+              <td className={NUMBER_CELL}>{entry.numero}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </A4Page>

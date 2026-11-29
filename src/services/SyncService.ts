@@ -16,6 +16,7 @@ export interface SyncStatus {
   modo: ConnectionMode;
   en_curso: boolean;
   pendientes: number;
+  de_otras_cuentas: number;
   conflictos: number;
   rechazados: number;
   ultima_sync: string | null;
@@ -38,7 +39,6 @@ export const SyncService = {
     return localRequest<SyncStatus>('sync.resolve', { entidad, client_id, eleccion });
   },
 
-  /** Las dos versiones de un registro en conflicto (necesita internet; solo administradores). */
   conflictDetail(entidad: string, client_id: string): Promise<ConflictDetail> {
     return localRequest<ConflictDetail>('sync.conflictDetail', { entidad, client_id });
   },

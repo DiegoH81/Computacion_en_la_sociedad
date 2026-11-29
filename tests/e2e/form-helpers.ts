@@ -51,7 +51,7 @@ export async function completeRequired(window: Page): Promise<void> {
     await completePerson(dialog, '');
   }
 
-  const celebrant = dialog.getByPlaceholder('Buscar celebrante...');
+  const celebrant = dialog.getByPlaceholder('Seleccionar celebrante...');
   if ((await celebrant.inputValue()) === '') {
     await celebrant.fill('Braulio');
     await window.getByRole('button', { name: /Braulio Guido/ }).click();

@@ -17,14 +17,8 @@ export const SYNC_KEYS =
 	data_version: 'version_datos',
 } as const;
 
-// Subirlo solo cuando un instalador trae datos incompatibles con los de antes (otro paquete
-// inicial, otros ids de usuario). Al abrir, una base con un número menor se borra y se vuelve
-// a cargar el paquete inicial. OJO: se pierden los cambios sin subir de esa PC.
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
-
-
-// UI VIEW
 export const PAGE_SIZE = 20;
 export const MAX_LOGO_LENGTH = 400_000;
 

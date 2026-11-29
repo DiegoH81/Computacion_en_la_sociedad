@@ -33,12 +33,6 @@ if (options.remote && options.env !== 'pruebas')
 
 const DATABASE = options.env ? DATABASES[options.env] : 'prelatura-db';
 
-if (!options.excel)
-{
-	console.error('Falta --excel con la ruta del Excel exportado del sistema anterior.');
-	process.exit(1);
-}
-
 // El lector del Excel es el mismo de la app (Node 24 ejecuta TypeScript directamente).
 const LEGACY_EXCEL = path.resolve(import.meta.dirname, '../../../electron/main/import/legacy_excel.ts');
 const { read_workbook } = await import(pathToFileURL(LEGACY_EXCEL).href);
@@ -78,29 +72,29 @@ const CRUCERO = 18;
 const USICAYOS = 11;
 
 const MINISTERS = [
-	{ titulo: 'Monseñor', nombre: 'Benigno', apellido_paterno: 'Condori', apellido_materno: 'Chuchi' },
-	{ titulo: 'Presbítero', nombre: 'Mauricio Andrés', apellido_paterno: 'Urrea', apellido_materno: 'Duque' },
-	{ titulo: 'Presbítero', nombre: 'Juan Luis', apellido_paterno: 'Puma', apellido_materno: 'Yunganina' },
-	{ titulo: 'Presbítero', nombre: 'Nilton', apellido_paterno: 'Cueto', apellido_materno: 'Fernández' },
-	{ titulo: 'Presbítero', nombre: 'Percy Elvis', apellido_paterno: 'Yaresi', apellido_materno: 'Quispe' },
-	{ titulo: 'Presbítero', nombre: 'Dante Moisés', apellido_paterno: 'Rosado', apellido_materno: 'Maraví' },
-	{ titulo: 'Presbítero', nombre: 'Domingo', apellido_paterno: 'Atamari', apellido_materno: 'Calcina' },
-	{ titulo: 'Presbítero', nombre: 'Rafael', apellido_paterno: 'Vargas', apellido_materno: 'Martínez' },
-	{ titulo: 'Presbítero', nombre: 'Mario', apellido_paterno: 'Farfán', apellido_materno: 'Zevallos' },
-	{ titulo: 'Presbítero', nombre: 'Javier', apellido_paterno: 'Quicaña', apellido_materno: 'Cuaquira' },
-	{ titulo: 'Presbítero', nombre: 'Joseph Ismael', apellido_paterno: 'Icochea', apellido_materno: 'Bastarrachea' },
-	{ titulo: 'Presbítero', nombre: 'César John', apellido_paterno: 'Caparachin', apellido_materno: 'Villaverde' },
-	{ titulo: 'Presbítero', nombre: 'Pedro Flavio', apellido_paterno: 'Anccori', apellido_materno: 'Hancco' },
-	{ titulo: 'Presbítero', nombre: 'Arnaldo Guillen', apellido_paterno: 'Condori', apellido_materno: 'Huanca' },
-	{ titulo: 'Presbítero', nombre: 'Piter Yasmani', apellido_paterno: 'Huamani', apellido_materno: 'Palacios' },
-	{ titulo: 'Presbítero', nombre: 'Julián', apellido_paterno: 'Condori', apellido_materno: 'Qquenta' },
-	{ titulo: 'Presbítero', nombre: 'Alejandro', apellido_paterno: 'Flores', apellido_materno: 'López' },
-	{ titulo: 'Presbítero', nombre: 'Romeo', apellido_paterno: 'Quispe', apellido_materno: 'Ramos' },
-	{ titulo: 'Diácono', nombre: 'Nelson', apellido_paterno: 'Mauricio', apellido_materno: '' },
+	{ titulo: 'Mons.', nombre: 'Benigno', apellido_paterno: 'Condori', apellido_materno: 'Chuchi' },
+	{ titulo: 'Pbro.', nombre: 'Mauricio Andrés', apellido_paterno: 'Urrea', apellido_materno: 'Duque' },
+	{ titulo: 'Pbro.', nombre: 'Juan Luis', apellido_paterno: 'Puma', apellido_materno: 'Yunganina' },
+	{ titulo: 'Pbro.', nombre: 'Nilton', apellido_paterno: 'Cueto', apellido_materno: 'Fernández' },
+	{ titulo: 'Pbro.', nombre: 'Percy Elvis', apellido_paterno: 'Yaresi', apellido_materno: 'Quispe' },
+	{ titulo: 'Pbro.', nombre: 'Dante Moisés', apellido_paterno: 'Rosado', apellido_materno: 'Maraví' },
+	{ titulo: 'Pbro.', nombre: 'Domingo', apellido_paterno: 'Atamari', apellido_materno: 'Calcina' },
+	{ titulo: 'Pbro.', nombre: 'Rafael', apellido_paterno: 'Vargas', apellido_materno: 'Martínez' },
+	{ titulo: 'Pbro.', nombre: 'Mario', apellido_paterno: 'Farfán', apellido_materno: 'Zevallos' },
+	{ titulo: 'Pbro.', nombre: 'Javier', apellido_paterno: 'Quicaña', apellido_materno: 'Cuaquira' },
+	{ titulo: 'Pbro.', nombre: 'Joseph Ismael', apellido_paterno: 'Icochea', apellido_materno: 'Bastarrachea' },
+	{ titulo: 'Pbro.', nombre: 'César John', apellido_paterno: 'Caparachin', apellido_materno: 'Villaverde' },
+	{ titulo: 'Pbro.', nombre: 'Pedro Flavio', apellido_paterno: 'Anccori', apellido_materno: 'Hancco' },
+	{ titulo: 'Pbro.', nombre: 'Arnaldo Guillén', apellido_paterno: 'Condori', apellido_materno: 'Huanca' },
+	{ titulo: 'Pbro.', nombre: 'Piter Yasmani', apellido_paterno: 'Huamani', apellido_materno: 'Palacios' },
+	{ titulo: 'Pbro.', nombre: 'Julián', apellido_paterno: 'Condori', apellido_materno: 'Qquenta' },
+	{ titulo: 'Pbro.', nombre: 'Alejandro', apellido_paterno: 'Flores', apellido_materno: 'López' },
+	{ titulo: 'Pbro.', nombre: 'Romeo', apellido_paterno: 'Quispe', apellido_materno: 'Ramos' },
+	{ titulo: 'Diác.', nombre: 'Nelson', apellido_paterno: 'Mauricio', apellido_materno: '' },
 ];
 
-// Los títulos abreviados del Excel se escriben completos; los demás ("P.", "HNO") quedan como están.
-const FULL_TITLES = { 'MONS': 'Monseñor', 'PBRO': 'Presbítero', 'DIAC': 'Diácono' };
+// Los cargos del Excel se escriben como en la app; los demás ("P.", "HNO") quedan como están.
+const SHORT_TITLES = { 'MONS': 'Mons.', 'PBRO': 'Pbro.', 'DIAC': 'Diác.' };
 
 const JHON = { username: 'Jhon_1', password: 'ayaviri', nombre: 'Jhon', apellido_paterno: '', apellido_materno: '' };
 
@@ -144,12 +138,12 @@ function minister_key(minister)
 	return normalize([minister.nombre, minister.apellido_paterno, minister.apellido_materno].filter((part) => part).join(' '));
 }
 
-function full_title(in_title)
+function short_title(in_title)
 {
 	if (!in_title)
 		return null;
 
-	return FULL_TITLES[normalize(in_title).replace(/\.$/, '')] ?? in_title;
+	return SHORT_TITLES[normalize(in_title).replace(/\.$/, '')] ?? in_title;
 }
 
 const sacrament_id = (client_id) => `(SELECT id FROM sacramentos WHERE client_id = ${sql_value(client_id)})`;
@@ -157,10 +151,13 @@ const person_id = (client_id) => `(SELECT id FROM personas WHERE client_id = ${s
 const minister_id = (client_id) => `(SELECT id FROM ministros WHERE client_id = ${sql_value(client_id)})`;
 
 // ---------------------------------------------------------------------------
-// Leer el Excel antes de borrar nada: si el formato no es el correcto, no se toca la base.
+// Leer el Excel (si hay) antes de borrar nada: si el formato no es el correcto, no se toca la base.
 // ---------------------------------------------------------------------------
 
-const excel = read_workbook(await readXlsxFile(path.resolve(options.excel)));
+// Sin --excel la base queda sin partidas (así se entrega).
+let excel = { partidas: [], errores: [] };
+if (options.excel)
+	excel = read_workbook(await readXlsxFile(path.resolve(options.excel)));
 
 // ---------------------------------------------------------------------------
 // SQL
@@ -213,11 +210,13 @@ for (const parish of PARISHES)
 		continue;
 	}
 
+	// Lo más simple (pedido del cliente): usuario y contraseña son el lugar, "San Gabán" -> "sangaban".
+	const short_name = plain_text(parish.lugar).replaceAll(' ', '');
 	accounts.push({
 		id: next_user_id++,
 		parroquia_id: parish.id,
-		username: `admin_${plain_text(parish.lugar).replaceAll(' ', '_')}`,
-		password: plain_text(parish.lugar).replaceAll(' ', ''),
+		username: short_name,
+		password: short_name,
 		nombre: 'Administrador',
 		apellido_paterno: parish.lugar,
 		apellido_materno: '',
@@ -270,7 +269,7 @@ function celebrant_of(in_minister)
 	const client_id = crypto.randomUUID();
 	statements.push(
 		`INSERT INTO ministros (client_id, titulo, nombre, apellido_paterno, apellido_materno, parroquia_id, activo)
-		 VALUES (${sql_value(client_id)}, ${sql_value(full_title(in_minister.titulo))}, ${sql_value(in_minister.nombre)}, ${sql_value(in_minister.apellido_paterno)},
+		 VALUES (${sql_value(client_id)}, ${sql_value(short_title(in_minister.titulo))}, ${sql_value(in_minister.nombre)}, ${sql_value(in_minister.apellido_paterno)},
 		         ${sql_value(in_minister.apellido_materno)}, ${CRUCERO}, 1);`,
 	);
 	crucero_ministers.set(key, client_id);

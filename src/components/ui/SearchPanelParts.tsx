@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import type { NameColumn, SearchFilters } from '../../../shared/models';
+import type { NameColumn, SearchFilters, SortColumn } from '../../../shared/models';
 import { parish_label } from '../../../shared/parish_label';
 
 // Piezas de las pantallas de búsqueda (partidas, ministros, usuarios): todas se ven iguales.
@@ -149,15 +149,20 @@ export function NameSearchForm({
   );
 }
 
-/** Bloque oscuro de la derecha: columna de orden y dirección. */
-export function SortPanel({
+/**
+ * Bloque oscuro de la derecha: columna de orden y dirección. Con withBook (partidas) también se
+ * puede ordenar por libro, folio y registro.
+ */
+export function SortPanel<T extends SortColumn>({
   sortBy,
   sortDirection,
   onSortChange,
+  withBook = false,
 }: {
-  sortBy: NameColumn;
+  sortBy: T;
   sortDirection: SortDirection;
-  onSortChange: (sortBy: NameColumn, direction: SortDirection) => void;
+  onSortChange: (sortBy: T, direction: SortDirection) => void;
+  withBook?: boolean;
 }) {
   const fieldId = useId();
 
@@ -169,9 +174,10 @@ export function SortPanel({
       <select
         id={`${fieldId}-sort`}
         value={sortBy}
-        onChange={(event) => onSortChange(event.target.value as NameColumn, sortDirection)}
+        onChange={(event) => onSortChange(event.target.value as T, sortDirection)}
         className={INPUT}
       >
+        {withBook && <option value="libro">Libro, folio y registro</option>}
         <option value="nombres">Nombre</option>
         <option value="apellido_paterno">Apellido paterno</option>
         <option value="apellido_materno">Apellido materno</option>

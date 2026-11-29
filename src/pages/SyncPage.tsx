@@ -51,6 +51,12 @@ export function SyncPage() {
               <dd>{formatLastSync(status.ultima_sync)}</dd>
               <dt className="font-semibold">Cambios sin subir</dt>
               <dd data-testid="sync-pendientes">{status.pendientes}</dd>
+              {status.de_otras_cuentas > 0 && (
+                <>
+                  <dt className="font-semibold">Esperan a otra cuenta</dt>
+                  <dd>{status.de_otras_cuentas}</dd>
+                </>
+              )}
             </dl>
             <button type="button" className={BUTTON} disabled={status.en_curso} onClick={syncNow}>
               {status.en_curso ? 'Sincronizando…' : 'Sincronizar ahora'}

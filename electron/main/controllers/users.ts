@@ -31,7 +31,7 @@ const NOT_FOUND = 'Usuario no encontrado.';
 
 const PARISHES_NEED_INTERNET = 'Agregar o quitar parroquias necesita conexión a internet: la cuenta tiene que estar en el servidor.';
 
-const SORT_COLUMNS: Record<NameColumn, string> =
+const SORT_COLUMNS: Record<string, string> =
 {
 	nombres: 'nombre',
 	apellido_paterno: 'apellido_paterno',

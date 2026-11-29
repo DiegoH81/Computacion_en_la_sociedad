@@ -6,6 +6,7 @@ import { PriestFormModal } from '../components/features/PriestFormModal';
 import type { Minister, NameColumn, SearchFilters } from '../../shared/models';
 import { useSessionStore } from '../store/sessionStore';
 import { usePermissions } from '../lib/permissions';
+import { shortTitle } from '../lib/ministerTitles';
 import { searchPriests, createPriest, updatePriest, togglePriestActive } from '../controllers/PriestController';
 
 type Filters = Pick<SearchFilters, NameColumn>;
@@ -130,7 +131,7 @@ export function PriestsPage() {
         getRowId={(priest) => priest.id as number}
         getRowLabel={(priest) => `ministro ${priest.nombre} ${priest.apellido_paterno}`}
         columns={[
-          { header: 'Título', render: (priest) => priest.titulo },
+          { header: 'Cargo', render: (priest) => shortTitle(priest.titulo) },
           { header: 'Nombre', render: (priest) => priest.nombre, isMain: true },
           { header: 'Apellido paterno', render: (priest) => priest.apellido_paterno },
           { header: 'Apellido materno', render: (priest) => priest.apellido_materno },

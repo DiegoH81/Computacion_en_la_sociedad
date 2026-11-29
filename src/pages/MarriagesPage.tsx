@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Marriage, Minister, NameColumn, Person } from '../../shared/models';
+import type { Marriage, Minister, SortColumn, Person } from '../../shared/models';
 import { MainMenuLayout } from '../components/features/MainMenuLayout';
 import { SacramentSearchPanel } from '../components/features/SacramentSearchPanel';
 import { MarriageForm } from '../components/features/MarriageForm';
@@ -37,8 +37,9 @@ export function MarriagesPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [sortBy, setSortBy] = useState<NameColumn>('nombres');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  // Por defecto, la partida más reciente primero: libro, folio y registro de mayor a menor.
+  const [sortBy, setSortBy] = useState<SortColumn>('libro');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [filters, setFilters] = useState<SacramentSearchValues>({});
   const [reloadCounter, setReloadCounter] = useState(0);
 
@@ -61,7 +62,6 @@ export function MarriagesPage() {
 
       const result = await searchSacraments<Marriage>('matrimonio', { ...filters, orden: sortBy, direccion: sortDirection, pagina: currentPage });
 
-      // Si mientras tanto cambió algún filtro, esta respuesta ya está vieja.
       if (cancelled) return;
 
       setIsLoading(false);
@@ -98,16 +98,18 @@ export function MarriagesPage() {
     setCurrentPage(1);
   }
 
-  async function handleSearchPriest(query: string) {
-    if (!token) return;
+  async function handleSearchPriest(query: string): Promise<Minister[] | null> {
+    if (!token) return null;
     setIsSearchingPriests(true);
     const parroquia_id = formState.mode === 'edit' ? formState.record.sacramento.parroquia_id : (parroquiaActivaId ?? undefined);
     const searchId = ++lastPriestSearch.current;
     const result = await searchPriests({ texto: query, orden: 'nombres', direccion: 'asc', pagina: 1, parroquia_id });
-    if (searchId !== lastPriestSearch.current) return;
+    if (searchId !== lastPriestSearch.current) return null;
     setIsSearchingPriests(false);
 
-    if (result.success) setPriestOptions(result.priests ?? []);
+    if (!result.success) return null;
+    setPriestOptions(result.priests ?? []);
+    return result.priests ?? [];
   }
 
   async function handleOpenEdit(id: number) {
@@ -124,7 +126,6 @@ export function MarriagesPage() {
     }
   }
 
-  // Desde "Cambios por aprobar" se llega con una partida para abrir; al cerrarla se vuelve allá.
   const { backToChanges } = useOpenedFromChanges(handleOpenEdit);
 
   function closeForm() {
@@ -133,7 +134,6 @@ export function MarriagesPage() {
     backToChanges();
   }
 
-  // Con thenPrint, después de guardar se abre la impresión de la partida ya guardada (como el botón Imprimir).
   async function handleSaveForm(record: Marriage, thenPrint: boolean) {
     setIsLoading(true);
     setFormError(null);

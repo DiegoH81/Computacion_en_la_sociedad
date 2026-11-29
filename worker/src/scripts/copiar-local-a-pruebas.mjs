@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 const { values: options } = parseArgs({
 	options: {
 		'destino-local': { type: 'string' },
+		produccion: { type: 'boolean', default: false },
 	},
 });
 
@@ -74,16 +75,26 @@ try
 	];
 	writeFileSync(copy, statements.join('\n') + '\n');
 
-	// 3. Ejecutarlo en el destino.
-	const target = options['destino-local']
-		? `prelatura-db --local --persist-to "${options['destino-local']}"`
-		: 'prelatura-db-pruebas --remote --env pruebas';
+	// 3. Ejecutarlo en el destino. Sin opciones va a pruebas; producción hay que pedirla.
+	let target = 'prelatura-db-pruebas --remote --env pruebas';
+	let target_name = 'prelatura-db-pruebas (online)';
+	if (options.produccion)
+	{
+		target = 'prelatura-db --remote';
+		target_name = 'prelatura-db (PRODUCCIÓN)';
+	}
+	if (options['destino-local'])
+	{
+		target = `prelatura-db --local --persist-to "${options['destino-local']}"`;
+		target_name = 'la carpeta ' + options['destino-local'];
+	}
+
 	const result = wrangler(`d1 execute ${target} --yes --file="${copy}"`);
 	if (result.status !== 0)
 		stop('No se pudo copiar. Si falló a la mitad, vuelva a ejecutarlo: empieza borrando todo.', result);
 
 	const count = (table) => lines.filter((line) => line.startsWith(`INSERT INTO "${table}"`)).length;
-	console.log(`Copiado a ${options['destino-local'] ? 'la carpeta ' + options['destino-local'] : 'prelatura-db-pruebas (online)'}:`);
+	console.log(`Copiado a ${target_name}:`);
 	console.log(`  ${count('parroquias')} parroquias, ${count('usuarios')} cuentas, ${count('ministros')} ministros, ${count('sacramentos')} partidas.`);
 	console.log('Las PCs instaladas con el paquete inicial de la base local ya coinciden con este servidor.');
 }

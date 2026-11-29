@@ -38,7 +38,7 @@ interface MarriageFormProps {
   onCancel: () => void;
   isLoading: boolean;
   priestOptions: Minister[];
-  onSearchPriest: (query: string) => void;
+  onSearchPriest: (query: string) => Promise<Minister[] | null>;
   isSearchingPriests: boolean;
   /** Un usuario (ayudante) que edita: no modifica la partida, pide los cambios. */
   onlyCorrections?: boolean;
@@ -161,7 +161,7 @@ export function MarriageForm({
           <FormInput value={record.lugar ?? ''} onChange={(e) => setRecord((prev) => ({ ...prev, lugar: e.target.value }))} />
         </InlineFormField>
         <div className="sm:col-span-2">
-          <InlineFormField label="Celebrante:">
+          <InlineFormField label="Celebrante:" isGroup>
             <PriestSelector
               value={sacramento.ministro_id}
               onSelect={(id) => updateSacrament({ ministro_id: id })}

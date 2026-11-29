@@ -1,33 +1,26 @@
 import type { Baptism, Marriage, Minister, Person } from '../../shared/models';
 import { formatLongDate } from './dates';
+import { shortTitle } from './ministerTitles';
 
-/** Texto para imprimir: lo que no se llenó queda vacío. */
 export const printText = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
 export function fullName(...parts: unknown[]): string {
   return parts.map(printText).filter(Boolean).join(' ');
 }
 
-/** La partida física puede traer la fecha de nacimiento o solo una fecha aproximada (texto libre). */
 export function birthValue(fecha: string | null, fechaAproximada: string | null): string {
   const date = formatLongDate(printText(fecha));
   if (date) return date;
   return fechaAproximada ?? '';
 }
 
-/** "Pbro. Manuel Torres Rios", o vacío si la partida no tiene celebrante. */
 export function celebrantName(ministro: Minister | null | undefined): string {
   if (!ministro) return '';
-  return fullName(ministro.titulo, ministro.nombre, ministro.apellido_paterno, ministro.apellido_materno);
+  return fullName(shortTitle(ministro.titulo), ministro.nombre, ministro.apellido_paterno, ministro.apellido_materno);
 }
-
-// ---------------------------------------------------------------------------
-// Los datos para imprimir sobre el formato (ver printLayouts.ts): uno por cada lugar del formato.
-// ---------------------------------------------------------------------------
 
 const MONTH_NAMES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
 
-/** La fecha del párroco ("__ de ______ de 20__") con la fecha en que se imprime. */
 export function printDateParts(today: Date = new Date()): Record<'dia' | 'mes' | 'anio', string> {
   return {
     dia: String(today.getDate()),
@@ -36,7 +29,6 @@ export function printDateParts(today: Date = new Date()): Record<'dia' | 'mes' |
   };
 }
 
-/** Bautismo o confirmación. */
 export function baptismPrintValues(record: Baptism, today?: Date): Record<string, string> {
   const { sacramento: partida, persona } = record;
   return {
@@ -83,7 +75,6 @@ export function marriagePrintValues(record: Marriage, today?: Date): Record<stri
     fecha_matrimonio: formatLongDate(printText(partida.fecha_evento)),
     celebrante: celebrantName(partida.ministro),
     lugar: printText(record.lugar),
-    // Los cuatro testigos van juntos en "Testigos"; "Padrinos" queda vacío.
     testigos: [record.testigo_1, record.testigo_2, record.testigo_3, record.testigo_4].filter(Boolean).join(', '),
     anotaciones: printText(partida.anotaciones),
     ...printDateParts(today),

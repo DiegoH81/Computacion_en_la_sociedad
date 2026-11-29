@@ -1,4 +1,4 @@
-import type { Minister, NameColumn, SearchFilters, SearchPage } from '../../../shared/models';
+import type { Minister, SearchFilters, SearchPage } from '../../../shared/models';
 import type { LocalDatabase } from '../db/database';
 import { read_minister } from '../models/minister';
 import { check_parish_admin, parish_for_new } from '../models/parish';
@@ -12,7 +12,7 @@ import type { Routes } from '../utils/middleware';
 
 const NOT_FOUND = 'Ministro no encontrado.';
 
-const SORT_COLUMNS: Record<NameColumn, string> =
+const SORT_COLUMNS: Record<string, string> =
 {
 	nombres: 'nombre',
 	apellido_paterno: 'apellido_paterno',

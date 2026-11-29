@@ -18,7 +18,7 @@ import { add_history, read_history } from '../models/history';
 import { check_parish_read, parish_for_new } from '../models/parish';
 import { name_condition, save_corrections } from '../models/person';
 import { check_dates, corrections_of, insert_detail, insert_people, NOT_FOUND, queue_sacrament, read_record, save_edit } from '../models/record';
-import { check_can_manage, detail_table, insert_sacrament, is_sacrament_type } from '../models/sacrament';
+import { book_number_sql, book_start_sql, check_can_manage, detail_table, insert_sacrament, is_sacrament_type } from '../models/sacrament';
 import type { Session } from '../models/session';
 import { add_to_queue } from '../sync/queue';
 import { PAGE_SIZE } from '../utils/config';
@@ -41,14 +41,11 @@ function check_type(value: unknown): SacramentType
 	return value;
 }
 
-// ---------------------------------------------------------------------------
-// Buscar
-// ---------------------------------------------------------------------------
 
+// Busqueda
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const NUMBER_PATTERN = /^\d+$/;
 
-// Lo que se busca por parte del texto (LIKE): la condición recibe el patrón una vez por cada "?".
 function contains(conditions: string[], values: (string | number)[], text: unknown, sql: string): void
 {
 	const clean = clean_text(text);
@@ -61,9 +58,6 @@ function contains(conditions: string[], values: (string | number)[], text: unkno
 		values.push(`%${clean}%`);
 }
 
-// Un filtro con operador ("=", desde, hasta o entre) sobre una expresión SQL: devuelve la condición y
-// sus valores, o null si no se llenó bien. Las fechas se comparan como texto AAAA-MM-DD; libro, folio y
-// número, como número cuando lo escrito es un número (así el folio 9 queda antes que el 10).
 type RangeKind = 'registro' | 'fecha';
 
 function range_condition(filter: unknown, sql: string, kind: RangeKind): { sql: string; values: (string | number)[] } | null
@@ -108,7 +102,6 @@ function range_condition(filter: unknown, sql: string, kind: RangeKind): { sql: 
 	if (!limits.every((value) => NUMBER_PATTERN.test(value)))
 		return { sql: signs.map((sign) => `${sql} ${sign} ? COLLATE NOCASE`).join(' AND '), values: limits };
 
-	// Solo las partidas cuyo valor es un número entero (un libro "B" no está "entre 1 y 5").
 	const numeric = signs.map((sign) => `CAST(${sql} AS INTEGER) ${sign} ?`);
 	return {
 		sql: `${sql} <> '' AND ${sql} NOT GLOB '*[^0-9]*' AND ${numeric.join(' AND ')}`,
@@ -116,8 +109,6 @@ function range_condition(filter: unknown, sql: string, kind: RangeKind): { sql: 
 	};
 }
 
-// La misma condición sobre varias expresiones: basta con que una la cumpla (por ejemplo, la fecha de
-// nacimiento de cualquiera de los dos cónyuges).
 function add_range(conditions: string[], values: (string | number)[], filter: unknown, sqls: string[], kind: RangeKind): void
 {
 	const parts: { sql: string; values: (string | number)[] }[] = [];
@@ -135,8 +126,6 @@ function add_range(conditions: string[], values: (string | number)[], filter: un
 		values.push(...part.values);
 }
 
-// La búsqueda avanzada: libro, folio y número, fechas, celebrante, padres, DNI, padrinos, estado y
-// anotaciones. En matrimonio, lo de la persona vale para cualquiera de los dos cónyuges.
 function advanced_filters(filters: SearchFilters, type: SacramentType, aliases: string[], conditions: string[], values: (string | number)[]): void
 {
 	for (const column of ['libro', 'folio', 'numero'] as const)
@@ -145,7 +134,6 @@ function advanced_filters(filters: SearchFilters, type: SacramentType, aliases: 
 	add_range(conditions, values, filters.fecha_evento, ['s.fecha_evento'], 'fecha');
 	add_range(conditions, values, filters.fecha_nacimiento, aliases.map((alias) => `${alias}.fecha_nacimiento`), 'fecha');
 
-	// Registrada o modificada en esas fechas: el día según la hora de esta PC (la base guarda en UTC).
 	add_range(conditions, values, filters.fecha_cambio, [`date(s.created_at, 'localtime')`, `date(s.updated_at, 'localtime')`], 'fecha');
 
 	contains(conditions, values, filters.celebrante,
@@ -177,7 +165,6 @@ function name_filters(filters: SearchFilters, type: SacramentType, aliases: stri
 	const conditions: string[] = [];
 	const values: (string | number)[] = [];
 
-	// Varias parroquias a la vez (búsqueda avanzada), o solo la que se está viendo.
 	let parishes: number[] = [];
 	if (Array.isArray(filters.parroquias))
 		parishes = filters.parroquias.filter((id) => Number.isInteger(id));
@@ -214,6 +201,18 @@ function name_filters(filters: SearchFilters, type: SacramentType, aliases: stri
 	return { where: where, values: values };
 }
 
+function sort_order(filters: SearchFilters, person_alias: string): string
+{
+	const direction = sort_direction(filters);
+
+	if (filters.orden === 'nombres' || filters.orden === 'apellido_paterno' || filters.orden === 'apellido_materno')
+		return `${person_alias}.${filters.orden} ${direction}`;
+
+	return `${book_start_sql('s')} ${direction}, ${book_number_sql('s.libro')} ${direction}, s.libro ${direction},
+		CAST(s.folio AS INTEGER) ${direction}, s.folio ${direction},
+		CAST(s.numero AS INTEGER) ${direction}, s.numero ${direction}`;
+}
+
 export function search_sacraments(db: LocalDatabase, type: SacramentType, filters: SearchFilters): SearchPage<SacramentRecord>
 {
 	let from = `FROM ${detail_table(type)} sub
@@ -235,14 +234,10 @@ export function search_sacraments(db: LocalDatabase, type: SacramentType, filter
 	const count = db.prepare(`SELECT COUNT(*) AS total ${from} ${where}`).get(...values) as { total: number };
 	const page = page_of(filters, count.total);
 
-	let sort_column: NameColumn = 'nombres';
-	if (filters.orden && NAME_COLUMNS.includes(filters.orden))
-		sort_column = filters.orden;
-
 	const ids = db
 		.prepare(
 			`SELECT s.id ${from} ${where}
-			 ORDER BY ${aliases[0]}.${sort_column} ${sort_direction(filters)}, s.id
+			 ORDER BY ${sort_order(filters, aliases[0])}, s.id
 			 LIMIT ? OFFSET ?`,
 		)
 		.pluck()
@@ -303,7 +298,6 @@ export function create_record(db: LocalDatabase, session: Session, record: Sacra
 	return create();
 }
 
-// Con el tipo indicado aparte (bautismo o confirmación tienen la misma forma).
 export function create_person_sacrament(db: LocalDatabase, type: PersonSacramentType, session: Session, record: Baptism): number
 {
 	return create_record(db, session, { ...record, sacramento: { ...record.sacramento, tipo: type } });
@@ -314,9 +308,8 @@ export function create_marriage(db: LocalDatabase, session: Session, record: Mar
 	return create_record(db, session, record);
 }
 
-// ---------------------------------------------------------------------------
+
 // Editar
-// ---------------------------------------------------------------------------
 
 function update_as_admin(db: LocalDatabase, session: Session, record: SacramentRecord): void
 {

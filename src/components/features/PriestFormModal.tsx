@@ -4,6 +4,8 @@ import { emptyMinister } from '../../lib/emptyRecords';
 import { FormDialog } from '../ui/FormDialog';
 import { FormPanel } from '../ui/FormPanel';
 import { Field } from '../ui/Field';
+import { SuggestionField } from '../ui/SuggestionField';
+import { MINISTER_TITLES } from '../../lib/ministerTitles';
 
 interface PriestFormModalProps {
   mode: 'create' | 'edit';
@@ -33,11 +35,17 @@ export function PriestFormModal({
       onCancel={onCancel}
       isLoading={isLoading}
       errorMessage={errorMessage}
-      size="small"
+      size="medium"
     >
       <FormPanel title="Datos del ministro">
-        <div className="grid grid-cols-2 gap-3">
-          <Field variant="panel" label="Título" value={minister.titulo ?? ''} onChange={(v) => update({ titulo: v })} />
+        {/* El espacio de abajo es para que la lista de cargos entre sin cortarse. */}
+        <div className="grid grid-cols-2 gap-3 pb-10">
+          <SuggestionField
+            label="Cargo"
+            value={minister.titulo ?? ''}
+            onChange={(v) => update({ titulo: v })}
+            options={MINISTER_TITLES}
+          />
           <Field variant="panel" label="Nombre" required value={minister.nombre} onChange={(v) => update({ nombre: v })} />
           <Field
             variant="panel"
