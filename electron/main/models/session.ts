@@ -38,6 +38,12 @@ export function start_session(new_session: Session, username: string, password: 
 	saved_login = { username: username, password: password };
 }
 
+export function update_saved_password(password: string): void
+{
+	if (saved_login)
+		saved_login.password = password;
+}
+
 export function select_working_parish(db: LocalDatabase, parish_id: number): Session
 {
 	const current = require_session();

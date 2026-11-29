@@ -4,6 +4,7 @@ import { BackupDialog, type BackupMode } from '../components/features/BackupDial
 import { DataTransferDialog, type DataTransferChoice } from '../components/features/DataTransferDialog';
 import { LegacyImportDialog } from '../components/features/LegacyImportDialog';
 import { MainMenuLayout } from '../components/features/MainMenuLayout';
+import { MyAccountModal } from '../components/features/MyAccountModal';
 import { ParishLogoSettings } from '../components/features/ParishLogoSettings';
 import { handleLogout } from '../controllers/AuthController';
 import { loadIsPrincipal } from '../controllers/UserController';
@@ -40,8 +41,7 @@ export function SettingsPage() {
   const parroquiaActivaNombre = useSessionStore((state) => state.parroquiaActivaNombre);
   const permissions = usePermissions();
 
-  // Consultando una parroquia que no es la de trabajo, solo se ve su nombre: las opciones son de la
-  // propia. El administrador general no tiene parroquia: sus opciones valen en cualquiera.
+
   const isOtherParish = rol !== 'admin_general' && parroquiaActivaId !== parroquiaId;
 
   const [isTransferOpen, setIsTransferOpen] = useState(false);
@@ -49,8 +49,8 @@ export function SettingsPage() {
   const [backupMode, setBackupMode] = useState<BackupMode | null>(null);
   const [packageMessage, setPackageMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [isPrincipal, setIsPrincipal] = useState(false);
+  const [isEditingAccount, setIsEditingAccount] = useState(false);
 
-  // "Modificaciones" lo ven el administrador principal de la parroquia y el administrador general.
   useEffect(() => {
     let cancelled = false;
     if (permissions.canAdminister) loadIsPrincipal().then((principal) => !cancelled && setIsPrincipal(principal));
@@ -74,7 +74,6 @@ export function SettingsPage() {
     }
   }
 
-  // Cada opción de "Exportar e importar" abre su propia ventana en lugar de esta.
   function handleTransferChoice(choice: DataTransferChoice) {
     setIsTransferOpen(false);
     if (choice === 'exportBackup') setBackupMode('export');
@@ -82,7 +81,6 @@ export function SettingsPage() {
     if (choice === 'importLegacy') setIsImporting(true);
   }
 
-  // Restaurar cierra la sesión en Electron: las cuentas pueden ser otras, hay que volver a entrar.
   async function handleRestored() {
     await handleLogout();
     navigate('/login', { replace: true });
@@ -119,8 +117,8 @@ export function SettingsPage() {
         {!isOtherParish && (
           <div className="grid w-full max-w-2xl grid-cols-2 gap-6">
             <div className="flex flex-col gap-2">
-              {/* Importar y exportar datos: solo el administrador de la parroquia, en su propia parroquia
-                  (no el administrador general). */}
+              <SettingsButton label="Mi cuenta" onClick={() => setIsEditingAccount(true)} />
+              
               {permissions.canAdminister && (
                 <SettingsButton label="Exportar e importar" onClick={() => setIsTransferOpen(true)} />
               )}
@@ -150,6 +148,15 @@ export function SettingsPage() {
         )}
       </div>
 
+      {isEditingAccount && (
+        <MyAccountModal
+          onClose={() => setIsEditingAccount(false)}
+          onSaved={() => {
+            setIsEditingAccount(false);
+            setPackageMessage({ text: 'Los datos de su cuenta se guardaron.', isError: false });
+          }}
+        />
+      )}
       {isTransferOpen && <DataTransferDialog onChoose={handleTransferChoice} onClose={() => setIsTransferOpen(false)} />}
       {isImporting && <LegacyImportDialog parroquiaNombre={parroquiaActivaNombre ?? ''} onClose={() => setIsImporting(false)} />}
       {backupMode && <BackupDialog mode={backupMode} onClose={() => setBackupMode(null)} onRestored={handleRestored} />}

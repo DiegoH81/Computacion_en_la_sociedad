@@ -1,6 +1,3 @@
-// @vitest-environment node
-// Los tres roles en la PC: el ayudante (usuario) pide cambios que el párroco (admin_parroquia) aprueba,
-// el historial de cada partida, y las cuentas que se crean y editan aquí sin internet.
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +9,7 @@ import { open_local_database, type LocalDatabase } from '../../electron/main/db/
 import { verify_offline } from '../../electron/main/controllers/login';
 import { list_pending, review_requests } from '../../electron/main/controllers/requests';
 import { annul_sacrament, create_person_sacrament, read_person_sacrament, sacrament_history, search_sacraments, update_person_sacrament } from '../../electron/main/controllers/sacraments';
-import { create_user, search_users, toggle_user_active, update_user } from '../../electron/main/controllers/users';
+import { create_user, search_users, toggle_user_active, update_own_account, update_user } from '../../electron/main/controllers/users';
 import type { Session } from '../../electron/main/models/session';
 import type { RemoteOptions, RemoteRequest } from '../../electron/main/sync/online';
 import { push_pending, save_reference_data } from '../../electron/main/sync/sync';
@@ -350,5 +347,28 @@ describe('administrador principal de la parroquia', () => {
 
     const principalOf = (id: number) => db.prepare('SELECT principal FROM usuarios WHERE id = ?').pluck().get(id);
     expect([principalOf(first), principalOf(second), principalOf(inParishOne)]).toEqual([1, 0, 0]);
+  });
+});
+
+describe('mi cuenta', () => {
+  const changes = { nombre: 'Rosa', apellido_paterno: 'Quispe', apellido_materno: '', password_actual: 'actual123', password: 'nueva123' };
+
+  beforeEach(async () => {
+    await update_user(db, ayudante, { id: 4, username: 'user4', rol: 'usuario', parroquia_id: 1, nombre: 'U', apellido_paterno: 'P', apellido_materno: 'M', password: 'actual123' });
+  });
+
+  it('el ayudante cambia sus nombres y su contraseña con la actual', async () => {
+    await update_own_account(db, ayudante, changes);
+
+    expect(db.prepare('SELECT nombre, apellido_paterno FROM usuarios WHERE id = 4').get()).toEqual({ nombre: 'Rosa', apellido_paterno: 'Quispe' });
+    expect((await verify_offline(db, 'user4', 'nueva123')).ok).toBe(true);
+    expect((await verify_offline(db, 'user4', 'actual123')).ok).toBe(false);
+  });
+
+  it('con la contraseña actual equivocada no cambia nada', async () => {
+    await expect(update_own_account(db, ayudante, { ...changes, password_actual: 'otra123' })).rejects.toThrow(/actual no es correcta/);
+
+    expect(db.prepare('SELECT nombre FROM usuarios WHERE id = 4').pluck().get()).toBe('U');
+    expect((await verify_offline(db, 'user4', 'actual123')).ok).toBe(true);
   });
 });

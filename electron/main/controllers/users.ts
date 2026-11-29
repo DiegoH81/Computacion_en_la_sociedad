@@ -1,4 +1,4 @@
-import type { AdditionalParish, NameColumn, SearchFilters, SearchPage, User } from '../../../shared/models';
+import type { AdditionalParish, NameColumn, OwnAccount, OwnAccountChanges, SearchFilters, SearchPage, User } from '../../../shared/models';
 import type { Role } from '../../../shared/sync';
 import {
 	can_manage_users,
@@ -14,14 +14,14 @@ import {
 	type TargetUser,
 } from '../../../shared/users';
 import type { LocalDatabase } from '../db/database';
-import { current_session, type Session } from '../models/session';
+import { current_session, update_saved_password, type Session } from '../models/session';
 import { add_staff_history, changes_text } from '../models/staff_history';
 import { actor_in_parish, read_target_in_parish, type LocalTarget } from '../models/user';
-import { sync_now } from '../sync/auto_sync';
+import { get_sync_status, sync_now, wait_for_sync } from '../sync/auto_sync';
 import { remote_request } from '../sync/online';
 import { add_to_queue } from '../sync/queue';
 import { PAGE_SIZE } from '../utils/config';
-import { create_server_hash } from '../utils/crypto';
+import { create_server_hash, matches_verifier } from '../utils/crypto';
 import { ServiceError } from '../utils/errors';
 import { clean_text, page_of, sort_direction } from '../utils/helpers';
 import type { Routes } from '../utils/middleware';
@@ -306,6 +306,50 @@ export async function update_user(db: LocalDatabase, session: Session, user: Use
 	update();
 }
 
+export function read_own_account(db: LocalDatabase, session: Session): OwnAccount
+{
+	return db.prepare('SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?').get(session.user_id) as OwnAccount;
+}
+
+export async function update_own_account(db: LocalDatabase, session: Session, changes: OwnAccountChanges): Promise<void>
+{
+	const current = typeof changes?.password_actual === 'string' ? changes.password_actual : '';
+	const verifier = db.prepare('SELECT verificador FROM credenciales_locales WHERE usuario_id = ?').pluck().get(session.user_id) as string | undefined;
+
+	if (!verifier || !(await matches_verifier(current, verifier)))
+		throw new ServiceError('La contraseña actual no es correcta.', 400);
+
+	const account = db.prepare('SELECT rol, parroquia_id FROM usuarios WHERE id = ?').get(session.user_id) as { rol: Role; parroquia_id: number | null };
+
+	await update_user(db, session,
+	{
+		id: session.user_id,
+		username: '',
+		rol: account.rol,
+		parroquia_id: account.parroquia_id,
+		nombre: changes.nombre,
+		apellido_paterno: changes.apellido_paterno,
+		apellido_materno: changes.apellido_materno,
+		password: changes.password,
+	});
+}
+
+async function save_own_account(db: LocalDatabase, session: Session, changes: OwnAccountChanges): Promise<void>
+{
+	await sync_now();
+	if (get_sync_status().modo !== 'en-linea')
+		throw new ServiceError('Cambiar los datos de su cuenta necesita conexión a internet.', 503);
+
+	await update_own_account(db, session, changes);
+
+	await wait_for_sync();
+	await sync_now();
+
+	const pending = db.prepare('SELECT password_hash_pendiente FROM usuarios WHERE id = ?').pluck().get(session.user_id);
+	if (changes.password && !pending)
+		update_saved_password(changes.password);
+}
+
 export function toggle_user_active(db: LocalDatabase, session: Session, user_id: number): void
 {
 	check_can_manage(session);
@@ -456,6 +500,12 @@ export const user_routes: Routes =
 
 	'users.me': (_payload, { db, session }) =>
 	{
-		return { principal: can_manage_users(session.role) && actor_of(db, session).principal };
+		return { principal: can_manage_users(session.role) && actor_of(db, session).principal, cuenta: read_own_account(db, session) };
+	},
+
+	'users.updateOwn': async (changes: OwnAccountChanges, { db, session }) =>
+	{
+		await save_own_account(db, session, changes);
+		return { success: true };
 	},
 };

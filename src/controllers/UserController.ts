@@ -1,4 +1,4 @@
-import type { SearchFilters, User } from '../../shared/models';
+import type { OwnAccount, OwnAccountChanges, SearchFilters, User } from '../../shared/models';
 import type { ParishRole } from '../../shared/sync';
 import { UserService } from '../services/UserService';
 import { AuthService, type Parish } from '../services/AuthService';
@@ -24,9 +24,6 @@ export interface ParishesResult {
   errorMessage?: string;
 }
 
-// Validación del lado del cliente: da respuesta inmediata, pero Electron y el Worker repiten
-// estas reglas y son la barrera real. Los textos coinciden con los suyos.
-
 function validateName(user: User): string | null {
   if (!user.nombre.trim() || !user.apellido_paterno.trim()) {
     return 'Nombre y apellido paterno son requeridos.';
@@ -34,7 +31,6 @@ function validateName(user: User): string | null {
   return null;
 }
 
-/** Al crear la contraseña es obligatoria; al editar, vacía significa "no cambiar". */
 function validatePassword(password: string, confirmPassword: string, mode: 'create' | 'edit'): string | null {
   if (mode === 'edit' && !password) {
     return confirmPassword ? 'Las contraseñas no coinciden.' : null;
@@ -49,17 +45,12 @@ function validatePassword(password: string, confirmPassword: string, mode: 'crea
   return null;
 }
 
-/**
- * El administrador general no es de ninguna parroquia. Las demás cuentas sí: el admin general la elige,
- * y para el administrador de una parroquia la pone Electron (la suya).
- */
 function validateParish(user: User): string | null {
   if (user.rol === 'admin_general') return null;
   if (useSessionStore.getState().rol !== 'admin_general') return null;
   return user.parroquia_id === null ? 'Debe seleccionar una parroquia.' : null;
 }
 
-/** Nombre y apellidos sin espacios sobrantes. */
 function trimNames(user: User): User {
   return {
     ...user,
@@ -78,7 +69,6 @@ export async function searchUsers(filters: SearchFilters): Promise<SearchResult>
   }
 }
 
-/** Parroquias para el selector del formulario. */
 export async function loadParishes(): Promise<ParishesResult> {
   try {
     const response = await AuthService.getParishes();
@@ -88,7 +78,6 @@ export async function loadParishes(): Promise<ParishesResult> {
   }
 }
 
-/** confirmPassword solo sirve para validar aquí: no se envía. */
 export async function createUser(user: User, confirmPassword: string): Promise<MutationResult> {
   const nameError = validateName(user);
   if (nameError) return { success: false, errorMessage: nameError };
@@ -115,7 +104,6 @@ export async function createUser(user: User, confirmPassword: string): Promise<M
   }
 }
 
-/** Solo se envía la contraseña si se escribió una nueva. */
 export async function updateUser(user: User, confirmPassword: string): Promise<MutationResult> {
   const nameError = validateName(user);
   if (nameError) return { success: false, errorMessage: nameError };
@@ -123,7 +111,6 @@ export async function updateUser(user: User, confirmPassword: string): Promise<M
   const passwordError = validatePassword(user.password ?? '', confirmPassword, 'edit');
   if (passwordError) return { success: false, errorMessage: passwordError };
 
-  // Una cuenta que todavía no subió puede cambiar su nombre de usuario (y una que lo perdió, debe).
   if ((user.id ?? 0) < 0 && !user.username.trim()) {
     return { success: false, errorMessage: 'El nombre de usuario es requerido.' };
   }
@@ -139,7 +126,36 @@ export async function updateUser(user: User, confirmPassword: string): Promise<M
   }
 }
 
-/** Si falla, se toma como que no es el principal: la pantalla solo oculta opciones. */
+export async function loadOwnAccount(): Promise<{ success: boolean; account?: OwnAccount; errorMessage?: string }> {
+  try {
+    const response = await UserService.me();
+    return { success: true, account: response.cuenta };
+  } catch (error) {
+    return toErrorResult(error, 'No se pudo cargar su cuenta.');
+  }
+}
+
+export async function updateOwnAccount(changes: OwnAccountChanges, confirmPassword: string): Promise<MutationResult> {
+  if (!changes.nombre.trim() || !changes.apellido_paterno.trim()) {
+    return { success: false, errorMessage: 'Nombre y apellido paterno son requeridos.' };
+  }
+  if (!changes.password_actual) {
+    return { success: false, errorMessage: 'Escriba su contraseña actual.' };
+  }
+
+  const passwordError = validatePassword(changes.password, confirmPassword, 'edit');
+  if (passwordError) return { success: false, errorMessage: passwordError };
+
+  try {
+    await UserService.updateOwn(changes);
+    const parts = [changes.nombre, changes.apellido_paterno, changes.apellido_materno];
+    useSessionStore.setState({ usuarioNombre: parts.map((part) => part.trim()).filter(Boolean).join(' ') });
+    return { success: true };
+  } catch (error) {
+    return toErrorResult(error, 'Error al guardar su cuenta.');
+  }
+}
+
 export async function loadIsPrincipal(): Promise<boolean> {
   try {
     const response = await UserService.me();
@@ -149,7 +165,6 @@ export async function loadIsPrincipal(): Promise<boolean> {
   }
 }
 
-/** Pasar la marca de principal se hace en el servidor (Electron lo pide): necesita internet. */
 export async function makePrincipal(username: string, parishId?: number): Promise<MutationResult> {
   try {
     await UserService.makePrincipal(username, parishId);
@@ -159,7 +174,6 @@ export async function makePrincipal(username: string, parishId?: number): Promis
   }
 }
 
-/** Parroquias adicionales: solo el admin_general, en el servidor (necesita internet). */
 export async function setUserParish(userId: number, parishId: number, rol: ParishRole): Promise<MutationResult> {
   try {
     await UserService.setParish(userId, parishId, rol);

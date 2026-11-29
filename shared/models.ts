@@ -290,3 +290,18 @@ export interface DuplicateMatch
 export type IndexName = Pick<Person, 'nombres' | 'apellido_paterno' | 'apellido_materno'>;
 
 export type IndexEntry = IndexName & Pick<Sacrament, 'libro' | 'folio' | 'numero'> & { conyuge?: IndexName };
+
+export interface OwnAccount {
+  username: string;
+  nombre: string;
+  apellido_paterno: string;
+  apellido_materno: string;
+}
+
+export interface OwnAccountChanges {
+  nombre: string;
+  apellido_paterno: string;
+  apellido_materno: string;
+  password_actual: string;
+  password: string;
+}
