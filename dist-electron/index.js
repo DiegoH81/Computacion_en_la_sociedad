@@ -1,22 +1,19 @@
-import { createRequire } from "node:module";
-import { BrowserWindow, app, dialog, ipcMain, safeStorage, screen } from "electron";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import fs, { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { deflateRawSync, gunzipSync, gzipSync } from "node:zlib";
-import Database from "better-sqlite3-multiple-ciphers";
-import { createCipheriv, createDecipheriv, pbkdf2, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { Worker } from "node:worker_threads";
-import zlib from "zlib";
-import { Duplex, PassThrough, Transform, pipeline } from "stream";
-import { Blob } from "node:buffer";
-import Stream, { Readable, Transform as Transform$1 } from "node:stream";
-import { createRequire as createRequire$1 } from "module";
-var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod), cb = null), mod.exports);
-var __require = /* #__PURE__ */ (() => createRequire(import.meta.url))();
-//#endregion
-//#region shared/record_fields.ts
-var SACRAMENT_FIELDS = [
+import { createRequire as e } from "node:module";
+import { BrowserWindow as t, app as n, dialog as r, ipcMain as i, safeStorage as a, screen as o } from "electron";
+import s from "node:path";
+import { fileURLToPath as c } from "node:url";
+import l, { existsSync as u, mkdirSync as d, readFileSync as f, readdirSync as p, renameSync as m, rmSync as h, statSync as g, writeFileSync as _ } from "node:fs";
+import { deflateRawSync as v, gunzipSync as y, gzipSync as b } from "node:zlib";
+import x from "better-sqlite3-multiple-ciphers";
+import { createCipheriv as ee, createDecipheriv as S, pbkdf2 as C, randomBytes as w, randomUUID as T, scrypt as E, timingSafeEqual as D } from "node:crypto";
+import { Worker as O } from "node:worker_threads";
+import k from "zlib";
+import { Duplex as te, PassThrough as A, Transform as ne, pipeline as re } from "stream";
+import { Blob as j } from "node:buffer";
+import M, { Readable as ie, Transform as N } from "node:stream";
+import { createRequire as P } from "module";
+//#region \0rolldown/runtime.js
+var F = (e, t) => () => (t || (e((t = { exports: {} }).exports, t), e = null), t.exports), ae = /* @__PURE__ */ e(import.meta.url), I = [
 	{
 		campo: "libro",
 		label: "Libro"
@@ -45,8 +42,7 @@ var SACRAMENT_FIELDS = [
 		campo: "anotaciones",
 		label: "Nota marginal"
 	}
-];
-var PERSON_FIELDS = [
+], oe = [
 	{
 		campo: "dni",
 		label: "DNI"
@@ -83,15 +79,13 @@ var PERSON_FIELDS = [
 		campo: "madre",
 		label: "Madre"
 	}
-];
-var BAPTISM_FIELDS = [{
+], se = [{
 	campo: "padrino_1",
 	label: "Padrino"
 }, {
 	campo: "padrino_2",
 	label: "Madrina"
-}];
-var MARRIAGE_FIELDS = [
+}], ce = [
 	{
 		campo: "lugar",
 		label: "Lugar del matrimonio"
@@ -128,111 +122,93 @@ var MARRIAGE_FIELDS = [
 		campo: "conyuge_2_bautismo_fecha",
 		label: "Fecha de bautismo de la esposa"
 	}
-];
-var PERSON_COLUMNS = PERSON_FIELDS.map((field) => field.campo);
-function detail_fields(in_type) {
-	if (in_type === "matrimonio") return MARRIAGE_FIELDS;
-	return BAPTISM_FIELDS;
+], le = oe.map((e) => e.campo);
+function ue(e) {
+	return e === "matrimonio" ? ce : se;
 }
-function detail_columns(in_type) {
-	return detail_fields(in_type).map((field) => field.campo);
+function de(e) {
+	return ue(e).map((e) => e.campo);
 }
-function person_parts(in_type) {
-	if (in_type === "matrimonio") return ["conyuge_1", "conyuge_2"];
-	return ["persona"];
+function fe(e) {
+	return e === "matrimonio" ? ["conyuge_1", "conyuge_2"] : ["persona"];
 }
-function fields_of(in_part, in_type) {
-	if (in_part === "sacramento") return SACRAMENT_FIELDS;
-	if (in_part === "detalle") return detail_fields(in_type);
-	return PERSON_FIELDS;
+function pe(e, t) {
+	return e === "sacramento" ? I : e === "detalle" ? ue(t) : oe;
 }
-function field_label(in_part, in_field) {
-	const label = [
-		...SACRAMENT_FIELDS,
-		...PERSON_FIELDS,
-		...BAPTISM_FIELDS,
-		...MARRIAGE_FIELDS
-	].find((field) => field.campo === in_field)?.label ?? in_field;
-	if (in_part === "conyuge_1") return `${label} del esposo`;
-	if (in_part === "conyuge_2") return `${label} de la esposa`;
-	return label;
+function me(e, t) {
+	let n = [
+		...I,
+		...oe,
+		...se,
+		...ce
+	].find((e) => e.campo === t)?.label ?? t;
+	return e === "conyuge_1" ? `${n} del esposo` : e === "conyuge_2" ? `${n} de la esposa` : n;
 }
-function part_object(in_record, in_part) {
-	if (in_part === "sacramento") return in_record.sacramento;
-	if (in_part === "persona") return in_record.persona;
-	if (in_part === "conyuge_1" || in_part === "conyuge_2") return in_record[in_part];
-	return in_record;
+function he(e, t) {
+	return t === "sacramento" ? e.sacramento : t === "persona" ? e.persona : t === "conyuge_1" || t === "conyuge_2" ? e[t] : e;
 }
-function person_at(in_record, in_part) {
-	return part_object(in_record, in_part);
+function ge(e, t) {
+	return he(e, t);
 }
-function field_text(in_value) {
-	if (in_value === null || in_value === void 0) return null;
-	const text = String(in_value).trim();
-	return text === "" ? null : text;
+function _e(e) {
+	if (e == null) return null;
+	let t = String(e).trim();
+	return t === "" ? null : t;
 }
-function get_field(in_record, in_part, in_field) {
-	return field_text(part_object(in_record, in_part)?.[in_field]);
+function ve(e, t, n) {
+	return _e(he(e, t)?.[n]);
 }
-function set_field(in_record, in_part, in_field, in_value) {
-	const value = in_field === "ministro_id" && in_value !== null ? Number(in_value) : in_value;
-	if (in_part === "detalle") return {
-		...in_record,
-		[in_field]: value
+function ye(e, t, n, r) {
+	let i = n === "ministro_id" && r !== null ? Number(r) : r;
+	if (t === "detalle") return {
+		...e,
+		[n]: i
 	};
-	if (in_part === "sacramento") return {
-		...in_record,
+	if (t === "sacramento") return {
+		...e,
 		sacramento: {
-			...in_record.sacramento,
-			[in_field]: value
+			...e.sacramento,
+			[n]: i
 		}
 	};
-	const person = part_object(in_record, in_part);
+	let a = he(e, t);
 	return {
-		...in_record,
-		[in_part]: {
-			...person,
-			[in_field]: value
+		...e,
+		[t]: {
+			...a,
+			[n]: i
 		}
 	};
 }
-function changed_fields(in_saved, in_new) {
-	const out_changes = [];
-	const type = in_saved.sacramento.tipo;
-	const parts = [
+function be(e, t) {
+	let n = [], r = e.sacramento.tipo, i = [
 		"sacramento",
-		...person_parts(type),
+		...fe(r),
 		"detalle"
 	];
-	for (const part of parts) for (const field of fields_of(part, type)) {
-		const old_value = get_field(in_saved, part, field.campo);
-		const new_value = get_field(in_new, part, field.campo);
-		if (old_value !== new_value) out_changes.push({
-			parte: part,
-			campo: field.campo,
-			valor_anterior: old_value,
-			valor_nuevo: new_value
+	for (let a of i) for (let i of pe(a, r)) {
+		let r = ve(e, a, i.campo), o = ve(t, a, i.campo);
+		r !== o && n.push({
+			parte: a,
+			campo: i.campo,
+			valor_anterior: r,
+			valor_nuevo: o
 		});
 	}
-	return out_changes;
+	return n;
 }
-function corrected_value(in_person, in_column) {
-	const saved = (in_person.cambios ?? []).filter((change) => change.id !== void 0 && change.campo_cambio === in_column && (change.estado === void 0 || change.estado === "aprobado"));
-	if (saved.length === 0) return in_person[in_column];
-	return saved.reduce((last, change) => change.id > last.id ? change : last).valor_nuevo ?? in_person[in_column];
+function xe(e, t) {
+	let n = (e.cambios ?? []).filter((e) => e.id !== void 0 && e.campo_cambio === t && (e.estado === void 0 || e.estado === "aprobado"));
+	return n.length === 0 ? e[t] : n.reduce((e, t) => t.id > e.id ? t : e).valor_nuevo ?? e[t];
 }
-var LOGIN_TIMEOUT_MS = 1e4;
-var SYNC_INTERVAL_MS = 3e5;
-var QUIT_SYNC_LIMIT_MS = 5e3;
-var SYNC_KEYS = {
+var Se = 1e4, Ce = 3e5, we = 5e3, L = {
 	cursor: "cursor",
 	last_sync: "ultima_sync",
 	notice: "aviso",
 	key_registered: "clave_registrada",
 	staff_history_cursor: "cursor_historial",
 	data_version: "version_datos"
-};
-var FILE_NAMES = {
+}, Te = {
 	database: "prelatura-local.db",
 	key: "prelatura-local.key",
 	device: "prelatura-dispositivo.id",
@@ -241,213 +217,169 @@ var FILE_NAMES = {
 	set_aside_folder: "bases-apartadas",
 	logos_folder: "logos",
 	backup_log: "registro-respaldos.json"
-};
-var SET_ASIDE_DAYS_MS = 2592e6;
-//#endregion
-//#region electron/main/utils/errors.ts
-var ServiceError = class extends Error {
+}, Ee = 2592e6, R = class extends Error {
 	status;
-	constructor(message, status) {
-		super(message);
-		this.name = "ServiceError";
-		this.status = status;
+	constructor(e, t) {
+		super(e), this.name = "ServiceError", this.status = t;
 	}
 };
 //#endregion
 //#region electron/main/utils/helpers.ts
-function clean_text(value) {
-	if (typeof value !== "string") return null;
-	const trimmed = value.trim();
-	if (trimmed === "") return null;
-	return trimmed;
+function z(e) {
+	if (typeof e != "string") return null;
+	let t = e.trim();
+	return t === "" ? null : t;
 }
-function positive_id(value, not_found_message = "Partida no encontrada.") {
-	if (!Number.isInteger(value) || value <= 0) throw new ServiceError(not_found_message, 404);
-	return value;
+function B(e, t = "Partida no encontrada.") {
+	if (!Number.isInteger(e) || e <= 0) throw new R(t, 404);
+	return e;
 }
-function page_of(filters, total_rows) {
-	let page = 1;
-	if (Number.isInteger(filters.pagina) && filters.pagina > 0) page = filters.pagina;
-	return {
-		offset: (page - 1) * 20,
-		total_pages: Math.max(1, Math.ceil(total_rows / 20))
+function De(e, t) {
+	let n = 1;
+	return Number.isInteger(e.pagina) && e.pagina > 0 && (n = e.pagina), {
+		offset: (n - 1) * 20,
+		total_pages: Math.max(1, Math.ceil(t / 20))
 	};
 }
-function sort_direction(filters) {
-	if (filters.direccion === "desc") return "DESC";
-	return "ASC";
+function Oe(e) {
+	return e.direccion === "desc" ? "DESC" : "ASC";
 }
-function full_name$1(first_name, father_last_name, mother_last_name) {
+function V(e, t, n) {
 	return [
-		first_name,
-		father_last_name,
-		mother_last_name
-	].filter((part) => part).join(" ");
+		e,
+		t,
+		n
+	].filter((e) => e).join(" ");
 }
 //#endregion
 //#region electron/main/models/field_values.ts
-var MINISTER = "ministro_id";
-function stored_value(db, field, value) {
-	if (field !== MINISTER || value === null) return value;
-	return db.prepare("SELECT client_id FROM ministros WHERE id = ?").get(Number(value))?.client_id ?? null;
+var ke = "ministro_id";
+function Ae(e, t, n) {
+	return t !== ke || n === null ? n : e.prepare("SELECT client_id FROM ministros WHERE id = ?").get(Number(n))?.client_id ?? null;
 }
-function local_value(db, field, value) {
-	if (field !== MINISTER || value === null) return value;
-	const row = db.prepare("SELECT id FROM ministros WHERE client_id = ?").get(value);
-	return row ? String(row.id) : null;
+function je(e, t, n) {
+	if (t !== ke || n === null) return n;
+	let r = e.prepare("SELECT id FROM ministros WHERE client_id = ?").get(n);
+	return r ? String(r.id) : null;
 }
-function display_text(db, field, value) {
-	if (field !== MINISTER || value === null) return value;
-	const row = db.prepare("SELECT titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE client_id = ?").get(value);
-	if (!row) return "Celebrante desconocido";
-	return [row.titulo, full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno)].filter(Boolean).join(" ");
+function Me(e, t, n) {
+	if (t !== ke || n === null) return n;
+	let r = e.prepare("SELECT titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE client_id = ?").get(n);
+	return r ? [r.titulo, V(r.nombre, r.apellido_paterno, r.apellido_materno)].filter(Boolean).join(" ") : "Celebrante desconocido";
 }
 //#endregion
 //#region electron/main/models/change_request.ts
-function has_pending_request(db, sacrament_id) {
-	return db.prepare(`SELECT 1 FROM solicitudes_cambio WHERE sacramento_id = ? AND estado = 'pendiente'`).get(sacrament_id) !== void 0;
+function Ne(e, t) {
+	return e.prepare("SELECT 1 FROM solicitudes_cambio WHERE sacramento_id = ? AND estado = 'pendiente'").get(t) !== void 0;
 }
-function pending_requests(db, sacrament_id) {
-	return db.prepare(`SELECT id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo FROM solicitudes_cambio
-			 WHERE sacramento_id = ? AND estado = 'pendiente' ORDER BY id`).all(sacrament_id).map((row) => ({
-		...row,
-		valor_anterior: local_value(db, row.campo, row.valor_anterior),
-		valor_nuevo: local_value(db, row.campo, row.valor_nuevo)
+function Pe(e, t) {
+	return e.prepare("SELECT id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo FROM solicitudes_cambio\n			 WHERE sacramento_id = ? AND estado = 'pendiente' ORDER BY id").all(t).map((t) => ({
+		...t,
+		valor_anterior: je(e, t.campo, t.valor_anterior),
+		valor_nuevo: je(e, t.campo, t.valor_nuevo)
 	}));
 }
-function insert_requests(db, sacrament_id, user_id, requests) {
-	const insert = db.prepare(`INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-	const now = (/* @__PURE__ */ new Date()).toISOString();
-	for (const request of requests) insert.run(crypto.randomUUID(), sacrament_id, user_id, request.parte, request.campo, request.tipo, stored_value(db, request.campo, request.valor_anterior), stored_value(db, request.campo, request.valor_nuevo), now);
+function Fe(e, t, n, r) {
+	let i = e.prepare("INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)\n		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"), a = (/* @__PURE__ */ new Date()).toISOString();
+	for (let o of r) i.run(crypto.randomUUID(), t, n, o.parte, o.campo, o.tipo, Ae(e, o.campo, o.valor_anterior), Ae(e, o.campo, o.valor_nuevo), a);
 }
-function close_requests(db, sacrament_id, state, reviewer_id, reason = null) {
-	db.prepare(`UPDATE solicitudes_cambio SET estado = ?, motivo = ?, revisado_por_usuario_id = ?, revisado_en = ?
-		 WHERE sacramento_id = ? AND estado = 'pendiente'`).run(state, reason, reviewer_id, (/* @__PURE__ */ new Date()).toISOString(), sacrament_id);
+function Ie(e, t, n, r, i = null) {
+	e.prepare("UPDATE solicitudes_cambio SET estado = ?, motivo = ?, revisado_por_usuario_id = ?, revisado_en = ?\n		 WHERE sacramento_id = ? AND estado = 'pendiente'").run(n, i, r, (/* @__PURE__ */ new Date()).toISOString(), t);
 }
-function read_requests(db, sacrament_id) {
-	return db.prepare(`SELECT s.id, s.parte, s.campo, s.tipo, s.valor_anterior, s.valor_nuevo, s.estado, s.motivo, s.creado_en, s.revisado_en,
-				p.nombre AS pide_nombre, p.apellido_paterno AS pide_paterno, p.apellido_materno AS pide_materno,
-				r.nombre AS revisa_nombre, r.apellido_paterno AS revisa_paterno, r.apellido_materno AS revisa_materno
-			 FROM solicitudes_cambio s
-			 LEFT JOIN usuarios p ON p.id = s.usuario_id
-			 LEFT JOIN usuarios r ON r.id = s.revisado_por_usuario_id
-			 WHERE s.sacramento_id = ?
-			 ORDER BY s.creado_en DESC, s.id`).all(sacrament_id).map((row) => ({
-		id: row.id,
-		parte: row.parte,
-		campo: row.campo,
-		tipo: row.tipo,
-		valor_anterior: local_value(db, row.campo, row.valor_anterior),
-		valor_nuevo: local_value(db, row.campo, row.valor_nuevo),
-		texto_anterior: display_text(db, row.campo, row.valor_anterior),
-		texto_nuevo: display_text(db, row.campo, row.valor_nuevo),
-		estado: row.estado,
-		motivo: row.motivo,
-		solicitado_por: full_name$1(row.pide_nombre, row.pide_paterno, row.pide_materno) || "Un usuario",
-		creado_en: row.creado_en,
-		revisado_por: row.revisa_nombre ? full_name$1(row.revisa_nombre, row.revisa_paterno, row.revisa_materno) : null,
-		revisado_en: row.revisado_en
+function Le(e, t) {
+	return e.prepare("SELECT s.id, s.parte, s.campo, s.tipo, s.valor_anterior, s.valor_nuevo, s.estado, s.motivo, s.creado_en, s.revisado_en,\n				p.nombre AS pide_nombre, p.apellido_paterno AS pide_paterno, p.apellido_materno AS pide_materno,\n				r.nombre AS revisa_nombre, r.apellido_paterno AS revisa_paterno, r.apellido_materno AS revisa_materno\n			 FROM solicitudes_cambio s\n			 LEFT JOIN usuarios p ON p.id = s.usuario_id\n			 LEFT JOIN usuarios r ON r.id = s.revisado_por_usuario_id\n			 WHERE s.sacramento_id = ?\n			 ORDER BY s.creado_en DESC, s.id").all(t).map((t) => ({
+		id: t.id,
+		parte: t.parte,
+		campo: t.campo,
+		tipo: t.tipo,
+		valor_anterior: je(e, t.campo, t.valor_anterior),
+		valor_nuevo: je(e, t.campo, t.valor_nuevo),
+		texto_anterior: Me(e, t.campo, t.valor_anterior),
+		texto_nuevo: Me(e, t.campo, t.valor_nuevo),
+		estado: t.estado,
+		motivo: t.motivo,
+		solicitado_por: V(t.pide_nombre, t.pide_paterno, t.pide_materno) || "Un usuario",
+		creado_en: t.creado_en,
+		revisado_por: t.revisa_nombre ? V(t.revisa_nombre, t.revisa_paterno, t.revisa_materno) : null,
+		revisado_en: t.revisado_en
 	}));
 }
-function read_request_data(db, sacrament_id) {
-	return db.prepare(`SELECT client_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, estado, motivo,
-				revisado_por_usuario_id, revisado_en, creado_en
-			 FROM solicitudes_cambio WHERE sacramento_id = ? ORDER BY id`).all(sacrament_id);
+function Re(e, t) {
+	return e.prepare("SELECT client_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, estado, motivo,\n				revisado_por_usuario_id, revisado_en, creado_en\n			 FROM solicitudes_cambio WHERE sacramento_id = ? ORDER BY id").all(t);
 }
-function save_downloaded_requests(db, sacrament_id, requests) {
-	const save = db.prepare(`INSERT INTO solicitudes_cambio
-			(client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, estado, motivo,
-			 revisado_por_usuario_id, revisado_en, creado_en)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (client_id) DO UPDATE SET
-			estado = excluded.estado,
-			motivo = excluded.motivo,
-			revisado_por_usuario_id = excluded.revisado_por_usuario_id,
-			revisado_en = excluded.revisado_en`);
-	for (const request of requests) save.run(request.client_id, sacrament_id, request.usuario_id, request.parte, request.campo, request.tipo, request.valor_anterior, request.valor_nuevo, request.estado, request.motivo, request.revisado_por_usuario_id, request.revisado_en, request.creado_en);
+function ze(e, t, n) {
+	let r = e.prepare("INSERT INTO solicitudes_cambio\n			(client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, estado, motivo,\n			 revisado_por_usuario_id, revisado_en, creado_en)\n		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n		 ON CONFLICT (client_id) DO UPDATE SET\n			estado = excluded.estado,\n			motivo = excluded.motivo,\n			revisado_por_usuario_id = excluded.revisado_por_usuario_id,\n			revisado_en = excluded.revisado_en");
+	for (let e of n) r.run(e.client_id, t, e.usuario_id, e.parte, e.campo, e.tipo, e.valor_anterior, e.valor_nuevo, e.estado, e.motivo, e.revisado_por_usuario_id, e.revisado_en, e.creado_en);
 }
-function discard_unsent_requests(db, sacrament_id, kept) {
-	const kept_ids = JSON.stringify(kept.map((request) => request.client_id));
-	db.prepare("DELETE FROM solicitudes_cambio WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(sacrament_id, kept_ids);
+function Be(e, t, n) {
+	let r = JSON.stringify(n.map((e) => e.client_id));
+	e.prepare("DELETE FROM solicitudes_cambio WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(t, r);
 }
 //#endregion
 //#region electron/main/models/history.ts
-function add_history(db, sacrament_id, user_id, event, fields = [], reason = null) {
-	const result = db.prepare("INSERT INTO historial_partidas (client_id, sacramento_id, usuario_id, evento, motivo, fecha) VALUES (?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), sacrament_id, user_id, event, reason, (/* @__PURE__ */ new Date()).toISOString());
-	const history_id = Number(result.lastInsertRowid);
-	const insert_field = db.prepare("INSERT INTO historial_campos (historial_id, parte, campo, valor_anterior, valor_nuevo) VALUES (?, ?, ?, ?, ?)");
-	for (const field of fields) insert_field.run(history_id, field.parte, field.campo, stored_value(db, field.campo, field.valor_anterior), stored_value(db, field.campo, field.valor_nuevo));
+function H(e, t, n, r, i = [], a = null) {
+	let o = e.prepare("INSERT INTO historial_partidas (client_id, sacramento_id, usuario_id, evento, motivo, fecha) VALUES (?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), t, n, r, a, (/* @__PURE__ */ new Date()).toISOString()), s = Number(o.lastInsertRowid), c = e.prepare("INSERT INTO historial_campos (historial_id, parte, campo, valor_anterior, valor_nuevo) VALUES (?, ?, ?, ?, ?)");
+	for (let t of i) c.run(s, t.parte, t.campo, Ae(e, t.campo, t.valor_anterior), Ae(e, t.campo, t.valor_nuevo));
 }
-function read_fields(db, history_id) {
-	return db.prepare("SELECT parte, campo, valor_anterior, valor_nuevo FROM historial_campos WHERE historial_id = ? ORDER BY id").all(history_id);
+function Ve(e, t) {
+	return e.prepare("SELECT parte, campo, valor_anterior, valor_nuevo FROM historial_campos WHERE historial_id = ? ORDER BY id").all(t);
 }
-function read_history(db, sacrament_id) {
-	return db.prepare(`SELECT h.id, h.evento, h.motivo, h.fecha, u.nombre, u.apellido_paterno, u.apellido_materno, u.username
-			 FROM historial_partidas h
-			 LEFT JOIN usuarios u ON u.id = h.usuario_id
-			 WHERE h.sacramento_id = ?
-			 ORDER BY h.fecha DESC, h.id DESC`).all(sacrament_id).map((row) => ({
-		id: row.id,
-		evento: row.evento,
-		motivo: row.motivo,
-		fecha: row.fecha,
-		usuario: full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno) || row.username || "Usuario desconocido",
-		campos: read_fields(db, row.id).map((field) => ({
-			parte: field.parte,
-			campo: field.campo,
-			texto_anterior: display_text(db, field.campo, field.valor_anterior),
-			texto_nuevo: display_text(db, field.campo, field.valor_nuevo)
+function He(e, t) {
+	return e.prepare("SELECT h.id, h.evento, h.motivo, h.fecha, u.nombre, u.apellido_paterno, u.apellido_materno, u.username\n			 FROM historial_partidas h\n			 LEFT JOIN usuarios u ON u.id = h.usuario_id\n			 WHERE h.sacramento_id = ?\n			 ORDER BY h.fecha DESC, h.id DESC").all(t).map((t) => ({
+		id: t.id,
+		evento: t.evento,
+		motivo: t.motivo,
+		fecha: t.fecha,
+		usuario: V(t.nombre, t.apellido_paterno, t.apellido_materno) || t.username || "Usuario desconocido",
+		campos: Ve(e, t.id).map((t) => ({
+			parte: t.parte,
+			campo: t.campo,
+			texto_anterior: Me(e, t.campo, t.valor_anterior),
+			texto_nuevo: Me(e, t.campo, t.valor_nuevo)
 		}))
 	}));
 }
-function read_history_data(db, sacrament_id) {
-	return db.prepare("SELECT id, client_id, usuario_id, evento, motivo, fecha FROM historial_partidas WHERE sacramento_id = ? ORDER BY id").all(sacrament_id).map(({ id, ...row }) => ({
-		...row,
-		campos: read_fields(db, id)
+function Ue(e, t) {
+	return e.prepare("SELECT id, client_id, usuario_id, evento, motivo, fecha FROM historial_partidas WHERE sacramento_id = ? ORDER BY id").all(t).map(({ id: t, ...n }) => ({
+		...n,
+		campos: Ve(e, t)
 	}));
 }
-function save_downloaded_history(db, sacrament_id, entries) {
-	const insert = db.prepare(`INSERT INTO historial_partidas (client_id, sacramento_id, usuario_id, evento, motivo, fecha)
-		 VALUES (?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (client_id) DO NOTHING`);
-	const insert_field = db.prepare("INSERT INTO historial_campos (historial_id, parte, campo, valor_anterior, valor_nuevo) VALUES (?, ?, ?, ?, ?)");
-	for (const entry of entries) {
-		const result = insert.run(entry.client_id, sacrament_id, entry.usuario_id, entry.evento, entry.motivo, entry.fecha);
-		if (result.changes === 0) continue;
-		for (const field of entry.campos) insert_field.run(Number(result.lastInsertRowid), field.parte, field.campo, field.valor_anterior, field.valor_nuevo);
+function We(e, t, n) {
+	let r = e.prepare("INSERT INTO historial_partidas (client_id, sacramento_id, usuario_id, evento, motivo, fecha)\n		 VALUES (?, ?, ?, ?, ?, ?)\n		 ON CONFLICT (client_id) DO NOTHING"), i = e.prepare("INSERT INTO historial_campos (historial_id, parte, campo, valor_anterior, valor_nuevo) VALUES (?, ?, ?, ?, ?)");
+	for (let e of n) {
+		let n = r.run(e.client_id, t, e.usuario_id, e.evento, e.motivo, e.fecha);
+		if (n.changes !== 0) for (let t of e.campos) i.run(Number(n.lastInsertRowid), t.parte, t.campo, t.valor_anterior, t.valor_nuevo);
 	}
 }
-function discard_unsent_history(db, sacrament_id, kept) {
-	const kept_ids = JSON.stringify(kept.map((entry) => entry.client_id));
-	db.prepare(`DELETE FROM historial_campos WHERE historial_id IN (SELECT id FROM historial_partidas WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?)))`).run(sacrament_id, kept_ids);
-	db.prepare("DELETE FROM historial_partidas WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(sacrament_id, kept_ids);
+function Ge(e, t, n) {
+	let r = JSON.stringify(n.map((e) => e.client_id));
+	e.prepare("DELETE FROM historial_campos WHERE historial_id IN (SELECT id FROM historial_partidas WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?)))").run(t, r), e.prepare("DELETE FROM historial_partidas WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(t, r);
 }
 //#endregion
 //#region electron/main/models/parish.ts
-var GENERAL_ADMIN_READS_ONLY = "El administrador general solo consulta: no puede registrar ni modificar datos de las parroquias.";
-function read_parish(db, parish_id) {
-	return db.prepare("SELECT * FROM parroquias WHERE id = ?").get(parish_id);
+var Ke = "El administrador general solo consulta: no puede registrar ni modificar datos de las parroquias.";
+function qe(e, t) {
+	return e.prepare("SELECT * FROM parroquias WHERE id = ?").get(t);
 }
-function parish_for_new(session) {
-	if (session.role === "admin_general") throw new ServiceError(GENERAL_ADMIN_READS_ONLY, 403);
-	if (!session.parish_id) throw new ServiceError("El usuario no tiene una parroquia asignada.", 400);
-	return session.parish_id;
+function Je(e) {
+	if (e.role === "admin_general") throw new R(Ke, 403);
+	if (!e.parish_id) throw new R("El usuario no tiene una parroquia asignada.", 400);
+	return e.parish_id;
 }
-function check_parish_access(session, parish_id, message) {
-	if (session.role === "admin_general") throw new ServiceError(GENERAL_ADMIN_READS_ONLY, 403);
-	if (session.parish_id !== parish_id) throw new ServiceError(message, 403);
+function Ye(e, t, n) {
+	if (e.role === "admin_general") throw new R(Ke, 403);
+	if (e.parish_id !== t) throw new R(n, 403);
 }
-function check_parish_read(session, parish_id, message) {
-	if (session.role !== "admin_general" && session.parish_id !== parish_id) throw new ServiceError(message, 403);
+function Xe(e, t, n) {
+	if (e.role !== "admin_general" && e.parish_id !== t) throw new R(n, 403);
 }
-function check_parish_admin(session, parish_id, other_parish, only_admin) {
-	check_parish_access(session, parish_id, other_parish);
-	if (session.role !== "admin_parroquia") throw new ServiceError(only_admin, 403);
+function Ze(e, t, n, r) {
+	if (Ye(e, t, n), e.role !== "admin_parroquia") throw new R(r, 403);
 }
 //#endregion
 //#region electron/main/models/person.ts
-var CORRECTABLE_FIELDS = [
+var Qe = [
 	{
 		column: "nombres",
 		label: "Nombres"
@@ -461,1785 +393,932 @@ var CORRECTABLE_FIELDS = [
 		label: "Apellido materno"
 	}
 ];
-function clean_person(person) {
+function $e(e) {
 	return {
-		dni: clean_text(person.dni),
-		nombres: clean_text(person.nombres) ?? "",
-		apellido_paterno: clean_text(person.apellido_paterno) ?? "",
-		apellido_materno: clean_text(person.apellido_materno) ?? "",
-		fecha_nacimiento: clean_text(person.fecha_nacimiento),
-		fecha_aproximada: clean_text(person.fecha_aproximada),
-		lugar_nacimiento: clean_text(person.lugar_nacimiento),
-		padre: clean_text(person.padre),
-		madre: clean_text(person.madre)
+		dni: z(e.dni),
+		nombres: z(e.nombres) ?? "",
+		apellido_paterno: z(e.apellido_paterno) ?? "",
+		apellido_materno: z(e.apellido_materno) ?? "",
+		fecha_nacimiento: z(e.fecha_nacimiento),
+		fecha_aproximada: z(e.fecha_aproximada),
+		lugar_nacimiento: z(e.lugar_nacimiento),
+		padre: z(e.padre),
+		madre: z(e.madre)
 	};
 }
-function read_person$1(db, person_id) {
-	const person = db.prepare("SELECT * FROM personas WHERE id = ?").get(person_id);
-	const changes = db.prepare("SELECT * FROM cambios_persona WHERE persona_id = ? ORDER BY id").all(person_id);
+function et(e, t) {
+	let n = e.prepare("SELECT * FROM personas WHERE id = ?").get(t), r = e.prepare("SELECT * FROM cambios_persona WHERE persona_id = ? ORDER BY id").all(t);
 	return {
-		...person,
-		cambios: changes
+		...n,
+		cambios: r
 	};
 }
-function insert_person(db, parish_id, person) {
-	const row = clean_person(person);
-	const result = db.prepare(`INSERT INTO personas
-				(client_id, parroquia_id, dni, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, fecha_aproximada, lugar_nacimiento, padre, madre)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), parish_id, row.dni, row.nombres, row.apellido_paterno, row.apellido_materno, row.fecha_nacimiento, row.fecha_aproximada, row.lugar_nacimiento, row.padre, row.madre);
-	return Number(result.lastInsertRowid);
+function tt(e, t, n) {
+	let r = $e(n), i = e.prepare("INSERT INTO personas\n				(client_id, parroquia_id, dni, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, fecha_aproximada, lugar_nacimiento, padre, madre)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), t, r.dni, r.nombres, r.apellido_paterno, r.apellido_materno, r.fecha_nacimiento, r.fecha_aproximada, r.lugar_nacimiento, r.padre, r.madre);
+	return Number(i.lastInsertRowid);
 }
-function update_person(db, person_id, person) {
-	const new_row = clean_person(person);
-	const old_row = db.prepare(`SELECT ${PERSON_COLUMNS.join(", ")} FROM personas WHERE id = ?`).get(person_id);
-	const changed_columns = PERSON_COLUMNS.filter((column) => old_row[column] !== new_row[column]);
-	if (changed_columns.length === 0) return;
-	const assignments = changed_columns.map((column) => `${column} = ?`).join(", ");
-	const values = changed_columns.map((column) => new_row[column]);
-	db.prepare(`UPDATE personas SET ${assignments} WHERE id = ?`).run(...values, person_id);
+function nt(e, t, n) {
+	let r = $e(n), i = e.prepare(`SELECT ${le.join(", ")} FROM personas WHERE id = ?`).get(t), a = le.filter((e) => i[e] !== r[e]);
+	if (a.length === 0) return;
+	let o = a.map((e) => `${e} = ?`).join(", "), s = a.map((e) => r[e]);
+	e.prepare(`UPDATE personas SET ${o} WHERE id = ?`).run(...s, t);
 }
-function apply_corrections(person) {
-	const changes = Array.isArray(person.cambios) ? person.cambios.filter((change) => change.id === void 0) : [];
-	const result = [];
-	for (const change of changes) {
-		const field = CORRECTABLE_FIELDS.find((item) => item.column === change.campo_cambio);
-		if (!field) throw new ServiceError("La nota marginal indica un campo que no se puede corregir.", 400);
-		if (result.some((item) => item.campo_cambio === field.column)) throw new ServiceError(`La nota marginal repite el campo ${field.label}.`, 400);
-		const old_value = clean_text(corrected_value(person, field.column));
-		const new_value = clean_text(change.valor_nuevo);
-		if (!old_value) throw new ServiceError(`Complete ${field.label} antes de corregirlo en la nota marginal.`, 400);
-		if (!new_value) throw new ServiceError(`Indique el valor nuevo de ${field.label} en la nota marginal.`, 400);
-		if (new_value === old_value) throw new ServiceError(`El valor nuevo de ${field.label} es igual al anterior.`, 400);
-		result.push({
-			campo_cambio: field.column,
-			valor_anterior: old_value,
-			valor_nuevo: new_value
+function rt(e) {
+	let t = Array.isArray(e.cambios) ? e.cambios.filter((e) => e.id === void 0) : [], n = [];
+	for (let r of t) {
+		let t = Qe.find((e) => e.column === r.campo_cambio);
+		if (!t) throw new R("La nota marginal indica un campo que no se puede corregir.", 400);
+		if (n.some((e) => e.campo_cambio === t.column)) throw new R(`La nota marginal repite el campo ${t.label}.`, 400);
+		let i = z(xe(e, t.column)), a = z(r.valor_nuevo);
+		if (!i) throw new R(`Complete ${t.label} antes de corregirlo en la nota marginal.`, 400);
+		if (!a) throw new R(`Indique el valor nuevo de ${t.label} en la nota marginal.`, 400);
+		if (a === i) throw new R(`El valor nuevo de ${t.label} es igual al anterior.`, 400);
+		n.push({
+			campo_cambio: t.column,
+			valor_anterior: i,
+			valor_nuevo: a
 		});
 	}
 	return {
-		person,
-		corrections: result
+		person: e,
+		corrections: n
 	};
 }
-function save_corrections(db, session, person_id, sacrament_id, corrections) {
-	const insert = db.prepare(`INSERT INTO cambios_persona
-			(client_id, persona_id, sacramento_id, usuario_id, campo_cambio, valor_anterior, valor_nuevo, estado, revisado_por_usuario_id, revisado_en)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 'aprobado', ?, ?)`);
-	const now = (/* @__PURE__ */ new Date()).toISOString();
-	for (const correction of corrections) insert.run(crypto.randomUUID(), person_id, sacrament_id, session.user_id, correction.campo_cambio, correction.valor_anterior, correction.valor_nuevo, session.user_id, now);
+function it(e, t, n, r, i) {
+	let a = e.prepare("INSERT INTO cambios_persona\n			(client_id, persona_id, sacramento_id, usuario_id, campo_cambio, valor_anterior, valor_nuevo, estado, revisado_por_usuario_id, revisado_en)\n		 VALUES (?, ?, ?, ?, ?, ?, ?, 'aprobado', ?, ?)"), o = (/* @__PURE__ */ new Date()).toISOString();
+	for (let e of i) a.run(crypto.randomUUID(), n, r, t.user_id, e.campo_cambio, e.valor_anterior, e.valor_nuevo, t.user_id, o);
 }
-function name_condition(table_alias, column) {
-	return `(${table_alias}.${column} LIKE ? OR EXISTS (
+function at(e, t) {
+	return `(${e}.${t} LIKE ? OR EXISTS (
 		SELECT 1 FROM cambios_persona cp
-		WHERE cp.persona_id = ${table_alias}.id AND cp.campo_cambio = '${column}' AND cp.estado = 'aprobado' AND cp.valor_nuevo LIKE ?
+		WHERE cp.persona_id = ${e}.id AND cp.campo_cambio = '${t}' AND cp.estado = 'aprobado' AND cp.valor_nuevo LIKE ?
 	))`;
 }
 //#endregion
 //#region shared/partial_date.ts
-var PARTIAL_DATE_PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
-var MISSING = "?";
-function days_in_month(in_month, in_year) {
-	const year = in_year ? Number(in_year) : 2e3;
-	return new Date(year, Number(in_month), 0).getDate();
+var ot = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/, st = "?";
+function ct(e, t) {
+	let n = t ? Number(t) : 2e3;
+	return new Date(n, Number(e), 0).getDate();
 }
-function split_date(in_value) {
-	const [year = "", month = "", day = ""] = (in_value ?? "").split("-").map((part) => part === MISSING ? "" : part);
+function lt(e) {
+	let [t = "", n = "", r = ""] = (e ?? "").split("-").map((e) => e === st ? "" : e);
 	return {
-		year,
-		month,
-		day
+		year: t,
+		month: n,
+		day: r
 	};
 }
-function short_date(in_value) {
-	if (!in_value) return "";
-	const match = PARTIAL_DATE_PATTERN.exec(in_value);
-	if (!match) return in_value;
-	const [, year, month, day] = match;
+function ut(e) {
+	if (!e) return "";
+	let t = ot.exec(e);
+	if (!t) return e;
+	let [, n, r, i] = t;
 	return [
-		day,
-		month,
-		year
+		i,
+		r,
+		n
 	].filter(Boolean).join("/");
 }
-function date_problem(in_value) {
-	if (!in_value) return null;
-	const { year, month, day } = split_date(in_value);
-	if (!year) return "falta el año";
-	if (day && !month) return "falta el mes";
-	if (!PARTIAL_DATE_PATTERN.test(in_value)) return null;
-	if (day && Number(day) > days_in_month(month, year)) return "ese día no existe en ese mes";
-	return null;
+function dt(e) {
+	if (!e) return null;
+	let { year: t, month: n, day: r } = lt(e);
+	return t ? r && !n ? "falta el mes" : ot.test(e) && r && Number(r) > ct(n, t) ? "ese día no existe en ese mes" : null : "falta el año";
 }
 //#endregion
 //#region electron/main/sync/queue.ts
-function add_to_queue(db, entity, client_id, version_base) {
-	db.prepare(`INSERT INTO sync_cola (entidad, client_id, version_base, cola_id) VALUES (?, ?, ?, ?)
-		 ON CONFLICT (entidad, client_id) DO UPDATE SET revision = revision + 1`).run(entity, client_id, version_base, crypto.randomUUID());
+function ft(e, t, n, r) {
+	e.prepare("INSERT INTO sync_cola (entidad, client_id, version_base, cola_id) VALUES (?, ?, ?, ?)\n		 ON CONFLICT (entidad, client_id) DO UPDATE SET revision = revision + 1").run(t, n, r, crypto.randomUUID());
 }
-function is_in_queue(db, entity, client_id) {
-	return db.prepare("SELECT 1 FROM sync_cola WHERE entidad = ? AND client_id = ?").get(entity, client_id) !== void 0;
+function pt(e, t, n) {
+	return e.prepare("SELECT 1 FROM sync_cola WHERE entidad = ? AND client_id = ?").get(t, n) !== void 0;
 }
-function remove_from_queue(db, entity, client_id) {
-	db.prepare("DELETE FROM sync_cola WHERE entidad = ? AND client_id = ?").run(entity, client_id);
+function mt(e, t, n) {
+	e.prepare("DELETE FROM sync_cola WHERE entidad = ? AND client_id = ?").run(t, n);
 }
-function get_sync_value(db, key) {
-	const row = db.prepare("SELECT valor FROM sync_estado WHERE clave = ?").get(key);
-	if (!row) return null;
-	return row.valor;
+function ht(e, t) {
+	let n = e.prepare("SELECT valor FROM sync_estado WHERE clave = ?").get(t);
+	return n ? n.valor : null;
 }
-function set_sync_value(db, key, value) {
-	db.prepare(`INSERT INTO sync_estado (clave, valor) VALUES (?, ?)
-		 ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor`).run(key, value);
+function U(e, t, n) {
+	e.prepare("INSERT INTO sync_estado (clave, valor) VALUES (?, ?)\n		 ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(t, n);
 }
 //#endregion
 //#region electron/main/models/minister.ts
-function read_minister(db, minister_id) {
-	const minister = db.prepare("SELECT * FROM ministros WHERE id = ?").get(minister_id);
-	if (!minister) return null;
-	return {
-		...minister,
-		parroquia: read_parish(db, minister.parroquia_id)
-	};
+function gt(e, t) {
+	let n = e.prepare("SELECT * FROM ministros WHERE id = ?").get(t);
+	return n ? {
+		...n,
+		parroquia: qe(e, n.parroquia_id)
+	} : null;
 }
 //#endregion
 //#region electron/main/models/sacrament.ts
-var BOOK_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ";
-function book_start_sql(alias) {
+var _t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ";
+function vt(e) {
 	return `COALESCE((SELECT MIN(b.fecha_evento) FROM sacramentos b
-		WHERE b.parroquia_id = ${alias}.parroquia_id AND b.tipo = ${alias}.tipo AND b.libro = ${alias}.libro), '9999')`;
+		WHERE b.parroquia_id = ${e}.parroquia_id AND b.tipo = ${e}.tipo AND b.libro = ${e}.libro), '9999')`;
 }
-function book_number_sql(column) {
-	return `CAST(LTRIM(${column}, '${BOOK_LETTERS}') AS INTEGER)`;
+function yt(e) {
+	return `CAST(LTRIM(${e}, '${_t}') AS INTEGER)`;
 }
-function is_sacrament_type(value) {
-	return value === "bautismo" || value === "confirmacion" || value === "matrimonio";
+function bt(e) {
+	return e === "bautismo" || e === "confirmacion" || e === "matrimonio";
 }
-function detail_table(type) {
-	if (type === "bautismo") return "bautismos";
-	if (type === "confirmacion") return "confirmaciones";
-	return "matrimonios";
+function xt(e) {
+	return e === "bautismo" ? "bautismos" : e === "confirmacion" ? "confirmaciones" : "matrimonios";
 }
-function person_columns(type) {
-	if (type === "matrimonio") return ["conyuge_1_id", "conyuge_2_id"];
-	return ["persona_id"];
+function St(e) {
+	return e === "matrimonio" ? ["conyuge_1_id", "conyuge_2_id"] : ["persona_id"];
 }
-function people_of(type) {
-	if (type === "bautismo") return "SELECT sacramento_id, persona_id FROM bautismos";
-	if (type === "confirmacion") return "SELECT sacramento_id, persona_id FROM confirmaciones";
-	return `SELECT sacramento_id, conyuge_1_id AS persona_id FROM matrimonios
-		UNION ALL SELECT sacramento_id, conyuge_2_id AS persona_id FROM matrimonios`;
+function Ct(e) {
+	return e === "bautismo" ? "SELECT sacramento_id, persona_id FROM bautismos" : e === "confirmacion" ? "SELECT sacramento_id, persona_id FROM confirmaciones" : "SELECT sacramento_id, conyuge_1_id AS persona_id FROM matrimonios\n		UNION ALL SELECT sacramento_id, conyuge_2_id AS persona_id FROM matrimonios";
 }
-var PEOPLE_OF_ALL_SACRAMENTS = `SELECT sacramento_id, persona_id FROM bautismos
-	UNION ALL SELECT sacramento_id, persona_id FROM confirmaciones
-	UNION ALL SELECT sacramento_id, conyuge_1_id AS persona_id FROM matrimonios
-	UNION ALL SELECT sacramento_id, conyuge_2_id AS persona_id FROM matrimonios`;
-function read_sacrament(db, sacrament_id) {
-	const sacrament = db.prepare("SELECT * FROM sacramentos WHERE id = ?").get(sacrament_id);
-	if (!sacrament) return null;
-	let minister = null;
-	if (sacrament.ministro_id !== null) minister = read_minister(db, sacrament.ministro_id);
-	return {
-		...sacrament,
-		parroquia: read_parish(db, sacrament.parroquia_id),
-		ministro: minister
+var wt = "SELECT sacramento_id, persona_id FROM bautismos\n	UNION ALL SELECT sacramento_id, persona_id FROM confirmaciones\n	UNION ALL SELECT sacramento_id, conyuge_1_id AS persona_id FROM matrimonios\n	UNION ALL SELECT sacramento_id, conyuge_2_id AS persona_id FROM matrimonios";
+function Tt(e, t) {
+	let n = e.prepare("SELECT * FROM sacramentos WHERE id = ?").get(t);
+	if (!n) return null;
+	let r = null;
+	return n.ministro_id !== null && (r = gt(e, n.ministro_id)), {
+		...n,
+		parroquia: qe(e, n.parroquia_id),
+		ministro: r
 	};
 }
-function clean_sacrament(sacrament) {
-	const issue_date = clean_text(sacrament.fecha_emision);
-	const book = clean_text(sacrament.libro);
-	const page = clean_text(sacrament.folio);
-	const number = clean_text(sacrament.numero);
-	if (!book || !page || !number) throw new ServiceError("El libro, el folio y el número de registro son requeridos.", 400);
+function Et(e) {
+	let t = z(e.fecha_emision), n = z(e.libro), r = z(e.folio), i = z(e.numero);
+	if (!n || !r || !i) throw new R("El libro, el folio y el número de registro son requeridos.", 400);
 	return {
-		fecha_emision: issue_date,
-		libro: book,
-		folio: page,
-		numero: number,
-		ministro_id: sacrament.ministro_id ?? null,
-		fecha_evento: clean_text(sacrament.fecha_evento),
-		anotaciones: clean_text(sacrament.anotaciones)
+		fecha_emision: t,
+		libro: n,
+		folio: r,
+		numero: i,
+		ministro_id: e.ministro_id ?? null,
+		fecha_evento: z(e.fecha_evento),
+		anotaciones: z(e.anotaciones)
 	};
 }
-function sacrament_parish(db, sacrament_id, type) {
-	const sacrament = db.prepare("SELECT parroquia_id FROM sacramentos WHERE id = ? AND tipo = ?").get(sacrament_id, type);
-	if (!sacrament) throw new ServiceError("Partida no encontrada.", 404);
-	return sacrament.parroquia_id;
+function Dt(e, t, n) {
+	let r = e.prepare("SELECT parroquia_id FROM sacramentos WHERE id = ? AND tipo = ?").get(t, n);
+	if (!r) throw new R("Partida no encontrada.", 404);
+	return r.parroquia_id;
 }
-var OTHER_PARISH_RECORD = "No tiene permiso para modificar partidas de otra parroquia.";
-function check_can_manage$1(db, session, sacrament_id, type) {
-	check_parish_admin(session, sacrament_parish(db, sacrament_id, type), OTHER_PARISH_RECORD, "Solo el administrador de la parroquia puede modificar o anular una partida. Pida la corrección con una nota marginal.");
+var Ot = "No tiene permiso para modificar partidas de otra parroquia.";
+function kt(e, t, n, r) {
+	Ze(t, Dt(e, n, r), Ot, "Solo el administrador de la parroquia puede modificar o anular una partida. Pida la corrección con una nota marginal.");
 }
-function check_minister_parish(db, minister_id, parish_id) {
-	if (minister_id === null) return;
-	const minister = db.prepare("SELECT parroquia_id FROM ministros WHERE id = ?").get(minister_id);
-	if (minister && minister.parroquia_id !== parish_id) throw new ServiceError("El celebrante debe ser de la parroquia de la partida.", 400);
+function At(e, t, n) {
+	if (t === null) return;
+	let r = e.prepare("SELECT parroquia_id FROM ministros WHERE id = ?").get(t);
+	if (r && r.parroquia_id !== n) throw new R("El celebrante debe ser de la parroquia de la partida.", 400);
 }
-function insert_sacrament(db, client_id, type, parish_id, sacrament) {
-	const values = clean_sacrament(sacrament);
-	check_minister_parish(db, values.ministro_id, parish_id);
-	const result = db.prepare(`INSERT INTO sacramentos (client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(client_id, type, parish_id, values.ministro_id, values.libro, values.folio, values.numero, values.fecha_emision, values.fecha_evento, values.anotaciones);
-	return Number(result.lastInsertRowid);
+function jt(e, t, n, r, i) {
+	let a = Et(i);
+	At(e, a.ministro_id, r);
+	let o = e.prepare("INSERT INTO sacramentos (client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(t, n, r, a.ministro_id, a.libro, a.folio, a.numero, a.fecha_emision, a.fecha_evento, a.anotaciones);
+	return Number(o.lastInsertRowid);
 }
-function update_sacrament(db, sacrament_id, sacrament) {
-	const values = clean_sacrament(sacrament);
-	const current = db.prepare("SELECT ministro_id, parroquia_id FROM sacramentos WHERE id = ?").get(sacrament_id);
-	if (values.ministro_id !== current.ministro_id) check_minister_parish(db, values.ministro_id, current.parroquia_id);
-	db.prepare(`UPDATE sacramentos
-		 SET ministro_id = ?, libro = ?, folio = ?, numero = ?, fecha_emision = ?, fecha_evento = ?, anotaciones = ?
-		 WHERE id = ?`).run(values.ministro_id, values.libro, values.folio, values.numero, values.fecha_emision, values.fecha_evento, values.anotaciones, sacrament_id);
+function Mt(e, t, n) {
+	let r = Et(n), i = e.prepare("SELECT ministro_id, parroquia_id FROM sacramentos WHERE id = ?").get(t);
+	r.ministro_id !== i.ministro_id && At(e, r.ministro_id, i.parroquia_id), e.prepare("UPDATE sacramentos\n		 SET ministro_id = ?, libro = ?, folio = ?, numero = ?, fecha_emision = ?, fecha_evento = ?, anotaciones = ?\n		 WHERE id = ?").run(r.ministro_id, r.libro, r.folio, r.numero, r.fecha_emision, r.fecha_evento, r.anotaciones, t);
 }
 //#endregion
 //#region electron/main/models/record.ts
-var NOT_FOUND$2 = "Partida no encontrada.";
-function read_full_sacrament(db, sacrament_id, type) {
-	const sacrament = read_sacrament(db, sacrament_id);
-	if (!sacrament || sacrament.tipo !== type) throw new ServiceError(NOT_FOUND$2, 404);
+var Nt = "Partida no encontrada.";
+function Pt(e, t, n) {
+	let r = Tt(e, t);
+	if (!r || r.tipo !== n) throw new R(Nt, 404);
 	return {
-		...sacrament,
-		solicitudes: read_requests(db, sacrament_id)
+		...r,
+		solicitudes: Le(e, t)
 	};
 }
-function read_person_sacrament(db, type, sacrament_id) {
-	const sacrament = read_full_sacrament(db, sacrament_id, type);
-	const detail = db.prepare(`SELECT * FROM ${detail_table(type)} WHERE sacramento_id = ?`).get(sacrament_id);
+function Ft(e, t, n) {
+	let r = Pt(e, n, t), i = e.prepare(`SELECT * FROM ${xt(t)} WHERE sacramento_id = ?`).get(n);
 	return {
-		sacramento: sacrament,
-		persona: read_person$1(db, detail.persona_id),
-		padrino_1: detail.padrino_1,
-		padrino_2: detail.padrino_2
+		sacramento: r,
+		persona: et(e, i.persona_id),
+		padrino_1: i.padrino_1,
+		padrino_2: i.padrino_2
 	};
 }
-function read_marriage(db, sacrament_id) {
-	const sacrament = read_full_sacrament(db, sacrament_id, "matrimonio");
-	const detail = db.prepare("SELECT * FROM matrimonios WHERE sacramento_id = ?").get(sacrament_id);
+function It(e, t) {
+	let n = Pt(e, t, "matrimonio"), r = e.prepare("SELECT * FROM matrimonios WHERE sacramento_id = ?").get(t);
 	return {
-		sacramento: sacrament,
-		conyuge_1: read_person$1(db, detail.conyuge_1_id),
-		conyuge_2: read_person$1(db, detail.conyuge_2_id),
-		lugar: detail.lugar,
-		testigo_1: detail.testigo_1,
-		testigo_2: detail.testigo_2,
-		testigo_3: detail.testigo_3,
-		testigo_4: detail.testigo_4,
-		conyuge_1_bautismo_parroquia: detail.conyuge_1_bautismo_parroquia,
-		conyuge_1_bautismo_fecha: detail.conyuge_1_bautismo_fecha,
-		conyuge_2_bautismo_parroquia: detail.conyuge_2_bautismo_parroquia,
-		conyuge_2_bautismo_fecha: detail.conyuge_2_bautismo_fecha
+		sacramento: n,
+		conyuge_1: et(e, r.conyuge_1_id),
+		conyuge_2: et(e, r.conyuge_2_id),
+		lugar: r.lugar,
+		testigo_1: r.testigo_1,
+		testigo_2: r.testigo_2,
+		testigo_3: r.testigo_3,
+		testigo_4: r.testigo_4,
+		conyuge_1_bautismo_parroquia: r.conyuge_1_bautismo_parroquia,
+		conyuge_1_bautismo_fecha: r.conyuge_1_bautismo_fecha,
+		conyuge_2_bautismo_parroquia: r.conyuge_2_bautismo_parroquia,
+		conyuge_2_bautismo_fecha: r.conyuge_2_bautismo_fecha
 	};
 }
-function read_record(db, sacrament_id) {
-	const row = db.prepare("SELECT tipo FROM sacramentos WHERE id = ?").get(sacrament_id);
-	if (!row) throw new ServiceError(NOT_FOUND$2, 404);
-	if (row.tipo === "matrimonio") return read_marriage(db, sacrament_id);
-	return read_person_sacrament(db, row.tipo, sacrament_id);
+function Lt(e, t) {
+	let n = e.prepare("SELECT tipo FROM sacramentos WHERE id = ?").get(t);
+	if (!n) throw new R(Nt, 404);
+	return n.tipo === "matrimonio" ? It(e, t) : Ft(e, n.tipo, t);
 }
-var WHO = {
+var Rt = {
 	persona: "",
 	conyuge_1: " del esposo",
 	conyuge_2: " de la esposa",
 	sacramento: "",
 	detalle: ""
 };
-function check_date(value, label) {
-	const problem = date_problem(value);
-	if (problem) throw new ServiceError(`La ${label} está incompleta: ${problem}.`, 400);
+function zt(e, t) {
+	let n = dt(e);
+	if (n) throw new R(`La ${t} está incompleta: ${n}.`, 400);
 }
-function check_dates(record) {
-	check_date(record.sacramento?.fecha_evento, "fecha del sacramento");
-	for (const part of person_parts(record.sacramento.tipo)) check_date(person_at(record, part)?.fecha_nacimiento, `fecha de nacimiento${WHO[part]}`);
-	if (record.sacramento.tipo === "matrimonio") {
-		const marriage = record;
-		check_date(marriage.conyuge_1_bautismo_fecha, "fecha de bautismo del esposo");
-		check_date(marriage.conyuge_2_bautismo_fecha, "fecha de bautismo de la esposa");
+function Bt(e) {
+	zt(e.sacramento?.fecha_evento, "fecha del sacramento");
+	for (let t of fe(e.sacramento.tipo)) zt(ge(e, t)?.fecha_nacimiento, `fecha de nacimiento${Rt[t]}`);
+	if (e.sacramento.tipo === "matrimonio") {
+		let t = e;
+		zt(t.conyuge_1_bautismo_fecha, "fecha de bautismo del esposo"), zt(t.conyuge_2_bautismo_fecha, "fecha de bautismo de la esposa");
 	}
 }
-function queue_sacrament(db, sacrament_id) {
-	const current = db.prepare("SELECT tipo, client_id, version FROM sacramentos WHERE id = ?").get(sacrament_id);
-	add_to_queue(db, current.tipo, current.client_id, current.version);
+function Vt(e, t) {
+	let n = e.prepare("SELECT tipo, client_id, version FROM sacramentos WHERE id = ?").get(t);
+	ft(e, n.tipo, n.client_id, n.version);
 }
-function marriage_values(record) {
+function Ht(e) {
 	return [
-		clean_text(record.lugar),
-		clean_text(record.testigo_1),
-		clean_text(record.testigo_2),
-		clean_text(record.testigo_3),
-		clean_text(record.testigo_4),
-		clean_text(record.conyuge_1_bautismo_parroquia),
-		clean_text(record.conyuge_1_bautismo_fecha),
-		clean_text(record.conyuge_2_bautismo_parroquia),
-		clean_text(record.conyuge_2_bautismo_fecha)
+		z(e.lugar),
+		z(e.testigo_1),
+		z(e.testigo_2),
+		z(e.testigo_3),
+		z(e.testigo_4),
+		z(e.conyuge_1_bautismo_parroquia),
+		z(e.conyuge_1_bautismo_fecha),
+		z(e.conyuge_2_bautismo_parroquia),
+		z(e.conyuge_2_bautismo_fecha)
 	];
 }
-function as_corrections(part, corrections) {
-	return corrections.map((correction) => ({
-		parte: part,
-		campo: correction.campo_cambio,
-		valor_anterior: correction.valor_anterior ?? null,
-		valor_nuevo: correction.valor_nuevo
+function Ut(e, t) {
+	return t.map((t) => ({
+		parte: e,
+		campo: t.campo_cambio,
+		valor_anterior: t.valor_anterior ?? null,
+		valor_nuevo: t.valor_nuevo
 	}));
 }
-function insert_people(db, parish_id, record, apply) {
-	return person_parts(record.sacramento.tipo).map((part) => {
-		const person = person_at(record, part);
-		const corrected = apply_corrections(person);
+function Wt(e, t, n, r) {
+	return fe(n.sacramento.tipo).map((i) => {
+		let a = ge(n, i), o = rt(a);
 		return {
-			id: insert_person(db, parish_id, apply ? corrected.person : person),
-			part,
-			corrections: corrected.corrections
+			id: tt(e, t, r ? o.person : a),
+			part: i,
+			corrections: o.corrections
 		};
 	});
 }
-function corrections_of(people) {
-	return people.flatMap((person) => as_corrections(person.part, person.corrections));
+function Gt(e) {
+	return e.flatMap((e) => Ut(e.part, e.corrections));
 }
-function insert_detail(db, sacrament_id, record, people_ids) {
-	const type = record.sacramento.tipo;
-	if (type === "matrimonio") {
-		db.prepare(`INSERT INTO matrimonios
-				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,
-				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(sacrament_id, people_ids[0], people_ids[1], ...marriage_values(record));
+function Kt(e, t, n, r) {
+	let i = n.sacramento.tipo;
+	if (i === "matrimonio") {
+		e.prepare("INSERT INTO matrimonios\n				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,\n				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(t, r[0], r[1], ...Ht(n));
 		return;
 	}
-	const baptism = record;
-	db.prepare(`INSERT INTO ${detail_table(type)} (sacramento_id, persona_id, padrino_1, padrino_2) VALUES (?, ?, ?, ?)`).run(sacrament_id, people_ids[0], clean_text(baptism.padrino_1), clean_text(baptism.padrino_2));
+	let a = n;
+	e.prepare(`INSERT INTO ${xt(i)} (sacramento_id, persona_id, padrino_1, padrino_2) VALUES (?, ?, ?, ?)`).run(t, r[0], z(a.padrino_1), z(a.padrino_2));
 }
-function update_detail(db, sacrament_id, record) {
-	const type = record.sacramento.tipo;
-	if (type === "matrimonio") {
-		db.prepare(`UPDATE matrimonios SET
-				lugar = ?, testigo_1 = ?, testigo_2 = ?, testigo_3 = ?, testigo_4 = ?,
-				conyuge_1_bautismo_parroquia = ?, conyuge_1_bautismo_fecha = ?,
-				conyuge_2_bautismo_parroquia = ?, conyuge_2_bautismo_fecha = ?
-			 WHERE sacramento_id = ?`).run(...marriage_values(record), sacrament_id);
+function qt(e, t, n) {
+	let r = n.sacramento.tipo;
+	if (r === "matrimonio") {
+		e.prepare("UPDATE matrimonios SET\n				lugar = ?, testigo_1 = ?, testigo_2 = ?, testigo_3 = ?, testigo_4 = ?,\n				conyuge_1_bautismo_parroquia = ?, conyuge_1_bautismo_fecha = ?,\n				conyuge_2_bautismo_parroquia = ?, conyuge_2_bautismo_fecha = ?\n			 WHERE sacramento_id = ?").run(...Ht(n), t);
 		return;
 	}
-	const baptism = record;
-	db.prepare(`UPDATE ${detail_table(type)} SET padrino_1 = ?, padrino_2 = ? WHERE sacramento_id = ?`).run(clean_text(baptism.padrino_1), clean_text(baptism.padrino_2), sacrament_id);
+	let i = n;
+	e.prepare(`UPDATE ${xt(r)} SET padrino_1 = ?, padrino_2 = ? WHERE sacramento_id = ?`).run(z(i.padrino_1), z(i.padrino_2), t);
 }
-function save_edit(db, session, saved, record) {
-	check_dates(record);
-	const sacrament_id = saved.sacramento.id;
-	const corrections = [];
-	for (const part of person_parts(saved.sacramento.tipo)) {
-		const saved_person = person_at(saved, part);
-		const person_id = saved_person.id;
-		const incoming = person_at(record, part);
-		const new_changes = (incoming.cambios ?? []).filter((change) => change.id === void 0);
-		const corrected = apply_corrections({
-			...incoming,
-			cambios: [...saved_person.cambios, ...new_changes]
+function Jt(e, t, n, r) {
+	Bt(r);
+	let i = n.sacramento.id, a = [];
+	for (let o of fe(n.sacramento.tipo)) {
+		let s = ge(n, o), c = s.id, l = ge(r, o), u = (l.cambios ?? []).filter((e) => e.id === void 0), d = rt({
+			...l,
+			cambios: [...s.cambios, ...u]
 		});
-		update_person(db, person_id, corrected.person);
-		save_corrections(db, session, person_id, sacrament_id, corrected.corrections);
-		corrections.push(...as_corrections(part, corrected.corrections));
+		nt(e, c, d.person), it(e, t, c, i, d.corrections), a.push(...Ut(o, d.corrections));
 	}
-	update_sacrament(db, sacrament_id, record.sacramento);
-	update_detail(db, sacrament_id, record);
-	return {
-		fields: changed_fields(saved, record),
-		corrections
+	return Mt(e, i, r.sacramento), qt(e, i, r), {
+		fields: be(n, r),
+		corrections: a
 	};
 }
-function with_correction(record, part, field, value) {
-	const person = person_at(record, part);
-	const change = {
-		campo_cambio: field,
-		valor_nuevo: value
+function Yt(e, t, n, r) {
+	let i = ge(e, t), a = {
+		campo_cambio: n,
+		valor_nuevo: r
 	};
 	return {
-		...record,
-		[part]: {
-			...person,
-			cambios: [...person.cambios ?? [], change]
+		...e,
+		[t]: {
+			...i,
+			cambios: [...i.cambios ?? [], a]
 		}
 	};
 }
 //#endregion
 //#region electron/main/controllers/requests.ts
-var ONLY_ADMIN$1 = "Solo un administrador de la parroquia puede aprobar o rechazar cambios.";
-var PENDING_REQUEST = "La partida tiene un cambio pendiente de aprobación. Un administrador de la parroquia debe aprobarlo o rechazarlo primero.";
-var DISCARDED_ON_EDIT = "Descartada al editar la partida";
-function as_requests(changes, type) {
-	return changes.map((change) => ({
-		...change,
-		tipo: type
+var Xt = "Solo un administrador de la parroquia puede aprobar o rechazar cambios.", Zt = "La partida tiene un cambio pendiente de aprobación. Un administrador de la parroquia debe aprobarlo o rechazarlo primero.", Qt = "Descartada al editar la partida";
+function $t(e, t) {
+	return e.map((e) => ({
+		...e,
+		tipo: t
 	}));
 }
-function requested_corrections(saved, record) {
-	const out_changes = [];
-	for (const part of person_parts(saved.sacramento.tipo)) {
-		const incoming = person_at(record, part);
-		const new_changes = Array.isArray(incoming?.cambios) ? incoming.cambios.filter((change) => change.id === void 0) : [];
-		const saved_person = person_at(saved, part);
-		const corrections = apply_corrections({
-			...saved_person,
-			cambios: [...saved_person.cambios, ...new_changes]
+function en(e, t) {
+	let n = [];
+	for (let r of fe(e.sacramento.tipo)) {
+		let i = ge(t, r), a = Array.isArray(i?.cambios) ? i.cambios.filter((e) => e.id === void 0) : [], o = ge(e, r), s = rt({
+			...o,
+			cambios: [...o.cambios, ...a]
 		}).corrections;
-		for (const correction of corrections) out_changes.push({
-			parte: part,
-			campo: correction.campo_cambio,
-			valor_anterior: correction.valor_anterior ?? null,
-			valor_nuevo: correction.valor_nuevo
+		for (let e of s) n.push({
+			parte: r,
+			campo: e.campo_cambio,
+			valor_anterior: e.valor_anterior ?? null,
+			valor_nuevo: e.valor_nuevo
 		});
 	}
-	return out_changes;
+	return n;
 }
-function request_changes(db, session, record) {
-	const sacrament_id = positive_id(record.sacramento?.id);
-	const saved = read_record(db, sacrament_id);
-	check_parish_access(session, saved.sacramento.parroquia_id, OTHER_PARISH_RECORD);
-	if (saved.sacramento.estado === "anulado") throw new ServiceError("Una partida anulada no admite cambios.", 409);
-	if (has_pending_request(db, sacrament_id)) throw new ServiceError(PENDING_REQUEST, 409);
-	const new_note = clean_text(record.sacramento?.anotaciones);
-	const writes_blank_note = clean_text(saved.sacramento.anotaciones) === null && new_note !== null;
-	const typed = changed_fields(saved, record).filter((change) => !(writes_blank_note && change.campo === "anotaciones"));
-	const corrections = requested_corrections(saved, record);
-	if (corrections.some((correction) => typed.some((change) => change.parte === correction.parte && change.campo === correction.campo))) throw new ServiceError("No cambie el mismo dato en el formulario y en la nota marginal a la vez.", 400);
-	if (typed.length === 0 && corrections.length === 0 && !writes_blank_note) throw new ServiceError("No hay cambios para pedir.", 400);
-	check_dates(record);
-	const requests = [...as_requests(typed, "digitacion"), ...as_requests(corrections, "nota_marginal")];
-	db.transaction(() => {
-		queue_sacrament(db, sacrament_id);
-		if (writes_blank_note) {
-			db.prepare("UPDATE sacramentos SET anotaciones = ? WHERE id = ?").run(new_note, sacrament_id);
-			add_history(db, sacrament_id, session.user_id, "editada", [{
-				parte: "sacramento",
-				campo: "anotaciones",
-				valor_anterior: null,
-				valor_nuevo: new_note
-			}]);
-		}
-		if (requests.length > 0) {
-			insert_requests(db, sacrament_id, session.user_id, requests);
-			add_history(db, sacrament_id, session.user_id, "cambio_pedido", requests);
-		}
+function tn(e, t, n) {
+	let r = B(n.sacramento?.id), i = Lt(e, r);
+	if (Ye(t, i.sacramento.parroquia_id, Ot), i.sacramento.estado === "anulado") throw new R("Una partida anulada no admite cambios.", 409);
+	if (Ne(e, r)) throw new R(Zt, 409);
+	let a = z(n.sacramento?.anotaciones), o = z(i.sacramento.anotaciones) === null && a !== null, s = be(i, n).filter((e) => !(o && e.campo === "anotaciones")), c = en(i, n);
+	if (c.some((e) => s.some((t) => t.parte === e.parte && t.campo === e.campo))) throw new R("No cambie el mismo dato en el formulario y en la nota marginal a la vez.", 400);
+	if (s.length === 0 && c.length === 0 && !o) throw new R("No hay cambios para pedir.", 400);
+	Bt(n);
+	let l = [...$t(s, "digitacion"), ...$t(c, "nota_marginal")];
+	e.transaction(() => {
+		Vt(e, r), o && (e.prepare("UPDATE sacramentos SET anotaciones = ? WHERE id = ?").run(a, r), H(e, r, t.user_id, "editada", [{
+			parte: "sacramento",
+			campo: "anotaciones",
+			valor_anterior: null,
+			valor_nuevo: a
+		}])), l.length > 0 && (Fe(e, r, t.user_id, l), H(e, r, t.user_id, "cambio_pedido", l));
 	})();
 }
-function with_requests(saved, requests) {
-	let record = saved;
-	for (const request of requests) if (request.tipo === "nota_marginal") record = with_correction(record, request.parte, request.campo, request.valor_nuevo);
-	else record = set_field(record, request.parte, request.campo, request.valor_nuevo);
-	return record;
+function nn(e, t) {
+	let n = e;
+	for (let e of t) n = e.tipo === "nota_marginal" ? Yt(n, e.parte, e.campo, e.valor_nuevo) : ye(n, e.parte, e.campo, e.valor_nuevo);
+	return n;
 }
-function uses_requests(record, requests) {
-	return requests.every((request) => {
-		if (request.tipo === "digitacion") return get_field(record, request.parte, request.campo) === request.valor_nuevo;
-		return (person_at(record, request.parte).cambios ?? []).some((change) => change.id === void 0 && change.campo_cambio === request.campo && clean_text(change.valor_nuevo) === request.valor_nuevo);
-	});
+function rn(e, t) {
+	return t.every((t) => t.tipo === "digitacion" ? ve(e, t.parte, t.campo) === t.valor_nuevo : (ge(e, t.parte).cambios ?? []).some((e) => e.id === void 0 && e.campo_cambio === t.campo && z(e.valor_nuevo) === t.valor_nuevo));
 }
-function check_reviewer(session, saved) {
-	check_parish_admin(session, saved.sacramento.parroquia_id, OTHER_PARISH_RECORD, ONLY_ADMIN$1);
+function an(e, t) {
+	Ze(e, t.sacramento.parroquia_id, Ot, Xt);
 }
-function review_requests(db, session, sacrament_id, decision) {
-	if (decision !== "aprobado" && decision !== "rechazado") throw new ServiceError("Indique si aprueba o rechaza el cambio.", 400);
-	const saved = read_record(db, sacrament_id);
-	check_reviewer(session, saved);
-	const requests = pending_requests(db, sacrament_id);
-	if (requests.length === 0) throw new ServiceError("La partida no tiene cambios pendientes.", 409);
-	db.transaction(() => {
-		queue_sacrament(db, sacrament_id);
-		if (decision === "aprobado") {
-			save_edit(db, session, saved, with_requests(saved, requests));
-			add_history(db, sacrament_id, session.user_id, "cambio_aprobado", requests);
-		} else add_history(db, sacrament_id, session.user_id, "cambio_rechazado", requests);
-		close_requests(db, sacrament_id, decision, session.user_id);
-		db.prepare("UPDATE sacramentos SET updated_at = ? WHERE id = ?").run((/* @__PURE__ */ new Date()).toISOString(), sacrament_id);
+function on(e, t, n, r) {
+	if (r !== "aprobado" && r !== "rechazado") throw new R("Indique si aprueba o rechaza el cambio.", 400);
+	let i = Lt(e, n);
+	an(t, i);
+	let a = Pe(e, n);
+	if (a.length === 0) throw new R("La partida no tiene cambios pendientes.", 409);
+	e.transaction(() => {
+		Vt(e, n), r === "aprobado" ? (Jt(e, t, i, nn(i, a)), H(e, n, t.user_id, "cambio_aprobado", a)) : H(e, n, t.user_id, "cambio_rechazado", a), Ie(e, n, r, t.user_id), e.prepare("UPDATE sacramentos SET updated_at = ? WHERE id = ?").run((/* @__PURE__ */ new Date()).toISOString(), n);
 	})();
 }
-function resolve_on_edit(db, session, sacrament_id, record) {
-	const requests = pending_requests(db, sacrament_id);
-	if (requests.length === 0) return;
-	if (uses_requests(record, requests)) {
-		close_requests(db, sacrament_id, "aprobado", session.user_id);
-		add_history(db, sacrament_id, session.user_id, "cambio_aprobado", requests);
-		return;
+function sn(e, t, n, r) {
+	let i = Pe(e, n);
+	if (i.length !== 0) {
+		if (rn(r, i)) {
+			Ie(e, n, "aprobado", t.user_id), H(e, n, t.user_id, "cambio_aprobado", i);
+			return;
+		}
+		Ie(e, n, "descartado", t.user_id, Qt), H(e, n, t.user_id, "cambio_descartado", i, Qt);
 	}
-	close_requests(db, sacrament_id, "descartado", session.user_id, DISCARDED_ON_EDIT);
-	add_history(db, sacrament_id, session.user_id, "cambio_descartado", requests, DISCARDED_ON_EDIT);
 }
-function list_pending(db, session) {
-	if (session.role !== "admin_parroquia" || !session.parish_id) throw new ServiceError(ONLY_ADMIN$1, 403);
-	return db.prepare(`SELECT r.sacramento_id, MIN(r.id) AS primera, u.nombre, u.apellido_paterno, u.apellido_materno
-			 FROM solicitudes_cambio r
-			 JOIN sacramentos s ON s.id = r.sacramento_id
-			 LEFT JOIN usuarios u ON u.id = r.usuario_id
-			 WHERE r.estado = 'pendiente' AND s.parroquia_id = ?
-			 GROUP BY r.sacramento_id
-			 ORDER BY primera`).all(session.parish_id).map((row) => ({
-		partida: read_record(db, row.sacramento_id),
-		solicitado_por: full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno)
+function cn(e, t) {
+	if (t.role !== "admin_parroquia" || !t.parish_id) throw new R(Xt, 403);
+	return e.prepare("SELECT r.sacramento_id, MIN(r.id) AS primera, u.nombre, u.apellido_paterno, u.apellido_materno\n			 FROM solicitudes_cambio r\n			 JOIN sacramentos s ON s.id = r.sacramento_id\n			 LEFT JOIN usuarios u ON u.id = r.usuario_id\n			 WHERE r.estado = 'pendiente' AND s.parroquia_id = ?\n			 GROUP BY r.sacramento_id\n			 ORDER BY primera").all(t.parish_id).map((t) => ({
+		partida: Lt(e, t.sacramento_id),
+		solicitado_por: V(t.nombre, t.apellido_paterno, t.apellido_materno)
 	}));
 }
-var request_routes = {
-	"requests.pending": (_payload, { db, session }) => {
-		return { pendientes: list_pending(db, session) };
-	},
-	"requests.review": (payload, { db, session }) => {
-		review_requests(db, session, positive_id(payload.sacramento_id), payload.decision);
-		return { success: true };
-	}
+var ln = {
+	"requests.pending": (e, { db: t, session: n }) => ({ pendientes: cn(t, n) }),
+	"requests.review": (e, { db: t, session: n }) => (on(t, n, B(e.sacramento_id), e.decision), { success: !0 })
 };
 //#endregion
 //#region electron/main/utils/logger.ts
-function info(...values) {
-	console.log(...values);
+function un(...e) {
+	console.log(...e);
 }
-function error(...values) {
-	console.error(...values);
+function dn(...e) {
+	console.error(...e);
 }
 //#endregion
 //#region electron/main/utils/crypto.ts
-var KEY_LENGTH = 32;
-var HASH_LENGTH = 32;
-var SALT_LENGTH = 16;
-var COST = {
+var fn = 32, pn = 32, mn = 16, hn = {
 	N: 2 ** 15,
 	r: 8,
 	p: 1,
 	maxmem: 67108864
 };
-function new_key() {
-	return randomBytes(KEY_LENGTH).toString("hex");
+function gn() {
+	return w(fn).toString("hex");
 }
-function compute_hash(password, salt, options, length) {
-	return new Promise((resolve, reject) => {
-		scrypt(password.normalize("NFKC"), salt, length, options, (error, hash) => {
-			if (error) reject(error);
-			else resolve(hash);
+function _n(e, t, n, r) {
+	return new Promise((i, a) => {
+		E(e.normalize("NFKC"), t, r, n, (e, t) => {
+			e ? a(e) : i(t);
 		});
 	});
 }
-async function create_verifier(password) {
-	const salt = randomBytes(SALT_LENGTH);
-	const hash = await compute_hash(password, salt, COST, HASH_LENGTH);
-	return `scrypt:${COST.N}:${COST.r}:${COST.p}:${salt.toString("base64")}:${hash.toString("base64")}`;
+async function vn(e) {
+	let t = w(mn), n = await _n(e, t, hn, pn);
+	return `scrypt:${hn.N}:${hn.r}:${hn.p}:${t.toString("base64")}:${n.toString("base64")}`;
 }
-var SERVER_ITERATIONS = 1e5;
-var SERVER_HASH_BITS = 256;
-function compute_server_hash(password, salt, iterations) {
-	return new Promise((resolve, reject) => {
-		pbkdf2(password, salt, iterations, SERVER_HASH_BITS / 8, "sha256", (error, hash) => {
-			if (error) reject(error);
-			else resolve(hash);
+var yn = 1e5, bn = 256;
+function xn(e, t, n) {
+	return new Promise((r, i) => {
+		C(e, t, n, bn / 8, "sha256", (e, t) => {
+			e ? i(e) : r(t);
 		});
 	});
 }
-async function create_server_hash(password) {
-	const salt = randomBytes(SALT_LENGTH);
-	const hash = await compute_server_hash(password, salt, SERVER_ITERATIONS);
-	return `${SERVER_ITERATIONS}:${salt.toString("base64")}:${hash.toString("base64")}`;
+async function Sn(e) {
+	let t = w(mn), n = await xn(e, t, yn);
+	return `${yn}:${t.toString("base64")}:${n.toString("base64")}`;
 }
-async function matches_server_hash(password, stored) {
-	const [iterations, salt, hash] = stored.split(":");
-	if (!/^\d+$/.test(iterations ?? "") || !salt || !hash) return false;
-	const expected = Buffer.from(hash, "base64");
-	const actual = await compute_server_hash(password, Buffer.from(salt, "base64"), Number(iterations));
-	return actual.length === expected.length && timingSafeEqual(actual, expected);
+async function Cn(e, t) {
+	let [n, r, i] = t.split(":");
+	if (!/^\d+$/.test(n ?? "") || !r || !i) return !1;
+	let a = Buffer.from(i, "base64"), o = await xn(e, Buffer.from(r, "base64"), Number(n));
+	return o.length === a.length && D(o, a);
 }
-async function matches_verifier(password, verifier) {
-	if (!verifier.startsWith("scrypt:")) return matches_server_hash(password, verifier);
-	const [, n, r, p, salt, hash] = verifier.split(":");
-	if (!salt || !hash) return false;
-	const expected = Buffer.from(hash, "base64");
-	const options = {
+async function wn(e, t) {
+	if (!t.startsWith("scrypt:")) return Cn(e, t);
+	let [, n, r, i, a, o] = t.split(":");
+	if (!a || !o) return !1;
+	let s = Buffer.from(o, "base64"), c = {
 		N: Number(n),
 		r: Number(r),
-		p: Number(p),
-		maxmem: COST.maxmem
-	};
-	const actual = await compute_hash(password, Buffer.from(salt, "base64"), options, expected.length);
-	return timingSafeEqual(actual, expected);
+		p: Number(i),
+		maxmem: hn.maxmem
+	}, l = await _n(e, Buffer.from(a, "base64"), c, s.length);
+	return D(l, s);
 }
-var IV_LENGTH = 12;
-async function encrypt_with_password(password, data) {
-	const salt = randomBytes(SALT_LENGTH);
-	const iv = randomBytes(IV_LENGTH);
-	const key = await compute_hash(password, salt, COST, KEY_LENGTH);
-	const cipher = createCipheriv("aes-256-gcm", key, iv);
-	const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+var Tn = 12;
+async function En(e, t) {
+	let n = w(mn), r = w(Tn), i = await _n(e, n, hn, fn), a = ee("aes-256-gcm", i, r), o = Buffer.concat([a.update(t), a.final()]);
 	return {
-		sal: salt.toString("base64"),
-		iv: iv.toString("base64"),
-		etiqueta: cipher.getAuthTag().toString("base64"),
-		datos: encrypted.toString("base64")
+		sal: n.toString("base64"),
+		iv: r.toString("base64"),
+		etiqueta: a.getAuthTag().toString("base64"),
+		datos: o.toString("base64")
 	};
 }
-async function decrypt_with_password(password, encrypted) {
-	const key = await compute_hash(password, Buffer.from(encrypted.sal, "base64"), COST, KEY_LENGTH);
+async function Dn(e, t) {
+	let n = await _n(e, Buffer.from(t.sal, "base64"), hn, fn);
 	try {
-		const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(encrypted.iv, "base64"));
-		decipher.setAuthTag(Buffer.from(encrypted.etiqueta, "base64"));
-		return Buffer.concat([decipher.update(Buffer.from(encrypted.datos, "base64")), decipher.final()]);
+		let e = S("aes-256-gcm", n, Buffer.from(t.iv, "base64"));
+		return e.setAuthTag(Buffer.from(t.etiqueta, "base64")), Buffer.concat([e.update(Buffer.from(t.datos, "base64")), e.final()]);
 	} catch {
 		return null;
 	}
 }
 //#endregion
 //#region electron/main/db/migrations.ts
-var LOCAL_MIGRATIONS = [
-	`
-  CREATE TABLE parroquias (
-    id        INTEGER PRIMARY KEY,
-    nombre    TEXT    NOT NULL,
-    ubicacion TEXT,
-    activa    INTEGER NOT NULL DEFAULT 1
-  );
-
-  CREATE TABLE usuarios (
-    id               INTEGER PRIMARY KEY,
-    parroquia_id     INTEGER REFERENCES parroquias(id),
-    username         TEXT    NOT NULL UNIQUE,
-    rol              TEXT    NOT NULL CHECK (rol IN ('admin', 'usuario_parroquia')),
-    nombre           TEXT    NOT NULL,
-    apellido_paterno TEXT    NOT NULL,
-    apellido_materno TEXT    NOT NULL,
-    activo           INTEGER NOT NULL DEFAULT 1
-  );
-
-  CREATE TABLE ministros (
-    id               INTEGER PRIMARY KEY,
-    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),
-    titulo           TEXT,
-    nombre           TEXT    NOT NULL,
-    apellido_paterno TEXT    NOT NULL,
-    apellido_materno TEXT    NOT NULL,
-    activo           INTEGER NOT NULL DEFAULT 1
-  );
-
-  CREATE TABLE personas (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id        TEXT    NOT NULL UNIQUE,
-    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),
-    dni              TEXT    CHECK (dni IS NULL OR dni <> ''),
-    nombres          TEXT    NOT NULL,
-    apellido_paterno TEXT    NOT NULL,
-    apellido_materno TEXT    NOT NULL DEFAULT '',
-    fecha_nacimiento TEXT,
-    edad             INTEGER CHECK (edad IS NULL OR edad >= 0),
-    lugar_nacimiento TEXT,
-    padre            TEXT,
-    madre            TEXT,
-    version          INTEGER NOT NULL DEFAULT 1,
-    created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-  CREATE INDEX idx_personas_dni ON personas (dni) WHERE dni IS NOT NULL;
-  CREATE INDEX idx_personas_busqueda ON personas (nombres, apellido_paterno, apellido_materno);
-
-  CREATE TABLE sacramentos (
-    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id              TEXT    NOT NULL UNIQUE,
-    tipo                   TEXT    NOT NULL CHECK (tipo IN ('matrimonio', 'bautismo', 'confirmacion')),
-    parroquia_id           INTEGER NOT NULL REFERENCES parroquias(id),
-    ministro_id            INTEGER REFERENCES ministros(id),
-    libro                  TEXT    NOT NULL,
-    folio                  TEXT    NOT NULL,
-    numero                 TEXT    NOT NULL,
-    fecha_emision          TEXT    NOT NULL,
-    fecha_evento           TEXT,
-    anotaciones            TEXT,
-    estado                 TEXT    NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'anulado')),
-    anulado_por_usuario_id INTEGER REFERENCES usuarios(id),
-    anulado_en             TEXT,
-    motivo_anulacion       TEXT,
-    version                INTEGER NOT NULL DEFAULT 1,
-    created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    -- Permite que cada subtipo enlace (id, tipo): un bautismo no puede colgar de un matrimonio.
-    UNIQUE (id, tipo),
-    CHECK (
-      estado = 'vigente'
-      OR (anulado_por_usuario_id IS NOT NULL AND anulado_en IS NOT NULL
-          AND motivo_anulacion IS NOT NULL AND motivo_anulacion <> '')
-    )
-  );
-  CREATE INDEX idx_sacramentos_registro ON sacramentos (parroquia_id, tipo, libro, folio, numero);
-
-  CREATE TABLE matrimonios (
-    sacramento_id                INTEGER PRIMARY KEY,
-    tipo                         TEXT    NOT NULL DEFAULT 'matrimonio' CHECK (tipo = 'matrimonio'),
-    conyuge_1_id                 INTEGER NOT NULL REFERENCES personas(id),
-    conyuge_2_id                 INTEGER NOT NULL REFERENCES personas(id),
-    lugar                        TEXT,
-    testigo_1                    TEXT,
-    testigo_2                    TEXT,
-    testigo_3                    TEXT,
-    testigo_4                    TEXT,
-    conyuge_1_bautismo_parroquia TEXT,
-    conyuge_1_bautismo_fecha     TEXT,
-    conyuge_2_bautismo_parroquia TEXT,
-    conyuge_2_bautismo_fecha     TEXT,
-    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo),
-    CHECK (conyuge_1_id <> conyuge_2_id)
-  );
-  CREATE INDEX idx_matrimonios_conyuge_1 ON matrimonios (conyuge_1_id);
-  CREATE INDEX idx_matrimonios_conyuge_2 ON matrimonios (conyuge_2_id);
-
-  CREATE TABLE bautismos (
-    sacramento_id INTEGER PRIMARY KEY,
-    tipo          TEXT    NOT NULL DEFAULT 'bautismo' CHECK (tipo = 'bautismo'),
-    persona_id    INTEGER NOT NULL REFERENCES personas(id),
-    padrino_1     TEXT,
-    padrino_2     TEXT,
-    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo)
-  );
-  CREATE INDEX idx_bautismos_persona ON bautismos (persona_id);
-
-  CREATE TABLE confirmaciones (
-    sacramento_id INTEGER PRIMARY KEY,
-    tipo          TEXT    NOT NULL DEFAULT 'confirmacion' CHECK (tipo = 'confirmacion'),
-    persona_id    INTEGER NOT NULL REFERENCES personas(id),
-    padrino_1     TEXT,
-    padrino_2     TEXT,
-    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo)
-  );
-  CREATE INDEX idx_confirmaciones_persona ON confirmaciones (persona_id);
-
-  CREATE TABLE cambios_persona (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- Evita duplicar la corrección si se reenvía tras un corte de internet.
-    client_id      TEXT    NOT NULL UNIQUE,
-    persona_id     INTEGER NOT NULL REFERENCES personas(id),
-    sacramento_id  INTEGER REFERENCES sacramentos(id),
-    usuario_id     INTEGER NOT NULL REFERENCES usuarios(id),
-    campo_cambio   TEXT    NOT NULL,
-    valor_anterior TEXT,
-    valor_nuevo    TEXT,
-    fecha_cambio   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-  CREATE INDEX idx_cambios_persona ON cambios_persona (persona_id, fecha_cambio);
-
-  -- Cada UPDATE sube version, salvo que la sincronización ya la haya fijado.
-  CREATE TRIGGER trg_personas_touch
-  AFTER UPDATE ON personas
-  FOR EACH ROW
-  WHEN NEW.version = OLD.version
-  BEGIN
-    UPDATE personas
-       SET version = OLD.version + 1,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = NEW.id;
-  END;
-
-  CREATE TRIGGER trg_sacramentos_touch
-  AFTER UPDATE ON sacramentos
-  FOR EACH ROW
-  WHEN NEW.version = OLD.version
-  BEGIN
-    UPDATE sacramentos
-       SET version = OLD.version + 1,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = NEW.id;
-  END;
-  `,
-	`
-  CREATE TABLE ministros_nueva (
-    id               INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id        TEXT    NOT NULL UNIQUE,
-    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),
-    titulo           TEXT,
-    nombre           TEXT    NOT NULL,
-    apellido_paterno TEXT    NOT NULL,
-    apellido_materno TEXT    NOT NULL,
-    activo           INTEGER NOT NULL DEFAULT 1,
-    version          INTEGER NOT NULL DEFAULT 1,
-    created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  INSERT INTO ministros_nueva (id, client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo)
-  SELECT id, 'servidor-' || id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo
-  FROM ministros;
-
-  DROP TABLE ministros;
-  ALTER TABLE ministros_nueva RENAME TO ministros;
-
-  CREATE INDEX idx_ministros_busqueda ON ministros (nombre, apellido_paterno, apellido_materno);
-
-  CREATE TRIGGER trg_ministros_touch
-  AFTER UPDATE ON ministros
-  FOR EACH ROW
-  WHEN NEW.version = OLD.version
-  BEGIN
-    UPDATE ministros
-       SET version = OLD.version + 1,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = NEW.id;
-  END;
-  `,
-	`
-  -- Registros con cambios sin subir. Se envía su estado final, así que basta una fila por registro.
-  -- version_base: última versión que conoce el servidor; NULL si el registro aún no existe allí.
-  CREATE TABLE sync_cola (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    entidad      TEXT    NOT NULL CHECK (entidad IN ('bautismo', 'confirmacion', 'matrimonio', 'ministro')),
-    client_id    TEXT    NOT NULL,
-    version_base INTEGER,
-    creado_en    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    UNIQUE (entidad, client_id)
-  );
-
-  INSERT INTO sync_cola (entidad, client_id)
-  SELECT tipo, client_id FROM sacramentos ORDER BY id;
-
-  INSERT INTO sync_cola (entidad, client_id)
-  SELECT 'ministro', client_id FROM ministros ORDER BY id;
-  `,
-	`
-  -- cola_id: identifica la fila mientras siga pendiente, para reconocer un reenvío tras un corte.
-  -- revision: sube con cada edición; si cambió durante el envío, la fila no se quita al confirmarse.
-  ALTER TABLE sync_cola ADD COLUMN cola_id TEXT NOT NULL DEFAULT '';
-  ALTER TABLE sync_cola ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
-  ALTER TABLE sync_cola ADD COLUMN estado TEXT NOT NULL DEFAULT 'pendiente'
-    CHECK (estado IN ('pendiente', 'conflicto', 'rechazado'));
-  ALTER TABLE sync_cola ADD COLUMN motivo TEXT;
-  UPDATE sync_cola SET cola_id = lower(hex(randomblob(16)));
-
-  CREATE TABLE sync_estado (
-    clave TEXT PRIMARY KEY,
-    valor TEXT
-  );
-
-  -- Verificación para entrar sin internet. Solo existe para quien ya entró con conexión en esta PC.
-  CREATE TABLE credenciales_locales (
-    usuario_id     INTEGER PRIMARY KEY REFERENCES usuarios(id),
-    verificador    TEXT NOT NULL,
-    actualizado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-  `,
-	`
-  -- La edad pasa a ser una fecha aproximada en texto libre: los libros traen cosas como
-  -- "22 AG 1978" o "(27 AÑOS AL DIA DE BODA)". Las edades que ya había se conservan como "N años".
-  ALTER TABLE personas ADD COLUMN fecha_aproximada TEXT;
-  UPDATE personas SET fecha_aproximada = edad || ' años' WHERE edad IS NOT NULL;
-  ALTER TABLE personas DROP COLUMN edad;
-  `,
-	`
-  -- Tres roles (ver worker/src/db/migrations/0015_roles_y_correcciones.sql):
-  --   admin_general, admin_parroquia (el párroco) y usuario (un ayudante).
-  -- Un admin sin parroquia pasa a admin_general; las demás cuentas, a admin_parroquia.
-  --
-  -- Los usuarios ahora se pueden crear y editar en esta PC sin internet y subirse después:
-  --   client_id      los identifica ante el servidor (el mismo 'servidor-<id>' que puso su migración).
-  --   id negativo    una cuenta creada aquí que el servidor todavía no conoce; al subirla se cambia por el suyo.
-  --   password_hash_pendiente   la contraseña cambiada aquí que falta subir (PBKDF2, el formato del
-  --                             servidor). Se borra en cuanto el servidor la recibe.
-  CREATE TABLE usuarios_nueva (
-    id               INTEGER PRIMARY KEY,
-    client_id        TEXT    NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
-    parroquia_id     INTEGER REFERENCES parroquias(id),
-    username         TEXT    NOT NULL UNIQUE,
-    rol              TEXT    NOT NULL CHECK (rol IN ('admin_general', 'admin_parroquia', 'usuario')),
-    nombre           TEXT    NOT NULL,
-    apellido_paterno TEXT    NOT NULL,
-    apellido_materno TEXT    NOT NULL,
-    activo           INTEGER NOT NULL DEFAULT 1,
-    principal        INTEGER NOT NULL DEFAULT 0,
-    password_hash_pendiente TEXT,
-    version          INTEGER NOT NULL DEFAULT 1,
-    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  INSERT INTO usuarios_nueva (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo)
-  SELECT id, 'servidor-' || id, parroquia_id, username,
-         CASE WHEN rol = 'admin' AND parroquia_id IS NULL THEN 'admin_general' ELSE 'admin_parroquia' END,
-         nombre, apellido_paterno, apellido_materno, activo
-  FROM usuarios;
-
-  DROP TABLE usuarios;
-  ALTER TABLE usuarios_nueva RENAME TO usuarios;
-
-  CREATE TRIGGER trg_usuarios_touch
-  AFTER UPDATE ON usuarios
-  FOR EACH ROW
-  WHEN NEW.version = OLD.version
-  BEGIN
-    UPDATE usuarios
-       SET version = OLD.version + 1,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = NEW.id;
-  END;
-
-  -- Una corrección pedida por un usuario queda 'pendiente' hasta que el admin_parroquia la revise.
-  ALTER TABLE cambios_persona ADD COLUMN estado TEXT NOT NULL DEFAULT 'aprobado'
-    CHECK (estado IN ('pendiente', 'aprobado', 'rechazado'));
-  ALTER TABLE cambios_persona ADD COLUMN revisado_por_usuario_id INTEGER REFERENCES usuarios(id);
-  ALTER TABLE cambios_persona ADD COLUMN revisado_en TEXT;
-
-  -- La cola también lleva usuarios.
-  CREATE TABLE sync_cola_nueva (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    entidad      TEXT    NOT NULL CHECK (entidad IN ('bautismo', 'confirmacion', 'matrimonio', 'ministro', 'usuario')),
-    client_id    TEXT    NOT NULL,
-    version_base INTEGER,
-    creado_en    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    cola_id      TEXT    NOT NULL DEFAULT '',
-    revision     INTEGER NOT NULL DEFAULT 1,
-    estado       TEXT    NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'conflicto', 'rechazado')),
-    motivo       TEXT,
-    UNIQUE (entidad, client_id)
-  );
-
-  INSERT INTO sync_cola_nueva (id, entidad, client_id, version_base, creado_en, cola_id, revision, estado, motivo)
-  SELECT id, entidad, client_id, version_base, creado_en, cola_id, revision, estado, motivo FROM sync_cola;
-
-  DROP TABLE sync_cola;
-  ALTER TABLE sync_cola_nueva RENAME TO sync_cola;
-  `,
-	`
-  ALTER TABLE sacramentos ADD COLUMN anotaciones_propuestas TEXT;
-  `,
-	`
-  CREATE TABLE solicitudes_cambio (
-    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id               TEXT    NOT NULL UNIQUE,
-    sacramento_id           INTEGER NOT NULL REFERENCES sacramentos(id),
-    usuario_id              INTEGER NOT NULL REFERENCES usuarios(id),
-    parte                   TEXT    NOT NULL CHECK (parte IN ('sacramento', 'persona', 'conyuge_1', 'conyuge_2', 'detalle')),
-    campo                   TEXT    NOT NULL,
-    tipo                    TEXT    NOT NULL CHECK (tipo IN ('digitacion', 'nota_marginal')),
-    valor_anterior          TEXT,
-    valor_nuevo             TEXT,
-    estado                  TEXT    NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobado', 'rechazado', 'descartado')),
-    motivo                  TEXT,
-    revisado_por_usuario_id INTEGER REFERENCES usuarios(id),
-    revisado_en             TEXT,
-    creado_en               TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  CREATE INDEX idx_solicitudes_sacramento ON solicitudes_cambio (sacramento_id);
-
-  CREATE TABLE historial_partidas (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id     TEXT    NOT NULL UNIQUE,
-    sacramento_id INTEGER NOT NULL REFERENCES sacramentos(id),
-    usuario_id    INTEGER NOT NULL REFERENCES usuarios(id),
-    evento        TEXT    NOT NULL CHECK (evento IN ('registrada', 'importada', 'editada', 'correccion', 'cambio_pedido',
-                                                     'cambio_aprobado', 'cambio_rechazado', 'cambio_descartado', 'anulada')),
-    motivo        TEXT,
-    fecha         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  CREATE INDEX idx_historial_sacramento ON historial_partidas (sacramento_id);
-
-  CREATE TABLE historial_campos (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    historial_id   INTEGER NOT NULL REFERENCES historial_partidas(id),
-    parte          TEXT    NOT NULL,
-    campo          TEXT    NOT NULL,
-    valor_anterior TEXT,
-    valor_nuevo    TEXT
-  );
-
-  CREATE INDEX idx_historial_campos ON historial_campos (historial_id);
-
-  -- Las correcciones de nombres pendientes: la misma client_id que tenían.
-  INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)
-  SELECT
-    c.client_id,
-    c.sacramento_id,
-    c.usuario_id,
-    CASE
-      WHEN EXISTS (SELECT 1 FROM matrimonios m WHERE m.sacramento_id = c.sacramento_id AND m.conyuge_1_id = c.persona_id) THEN 'conyuge_1'
-      WHEN EXISTS (SELECT 1 FROM matrimonios m WHERE m.sacramento_id = c.sacramento_id AND m.conyuge_2_id = c.persona_id) THEN 'conyuge_2'
-      ELSE 'persona'
-    END,
-    c.campo_cambio,
-    'nota_marginal',
-    c.valor_anterior,
-    c.valor_nuevo,
-    c.fecha_cambio
-  FROM cambios_persona c
-  WHERE c.estado = 'pendiente' AND c.sacramento_id IS NOT NULL;
-
-  -- La nota propuesta: la pidió quien pidió la corrección que iba con ella.
-  INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)
-  SELECT
-    s.client_id || '-nota',
-    s.id,
-    c.usuario_id,
-    'sacramento',
-    'anotaciones',
-    'digitacion',
-    s.anotaciones,
-    s.anotaciones_propuestas,
-    c.fecha_cambio
-  FROM sacramentos s
-  JOIN cambios_persona c ON c.id = (SELECT MIN(id) FROM cambios_persona WHERE sacramento_id = s.id AND estado = 'pendiente')
-  WHERE s.anotaciones_propuestas IS NOT NULL;
-
-  DELETE FROM cambios_persona WHERE estado = 'pendiente';
-
-  ALTER TABLE sacramentos DROP COLUMN anotaciones_propuestas;
-  `,
-	`
-  UPDATE usuarios SET principal = 1
-  WHERE id IN (
-    SELECT MIN(a.id) FROM usuarios a
-    WHERE a.rol = 'admin_parroquia' AND a.activo = 1 AND a.id > 0
-      AND NOT EXISTS (SELECT 1 FROM usuarios p WHERE p.principal = 1 AND p.parroquia_id = a.parroquia_id)
-    GROUP BY a.parroquia_id
-  );
-  `,
-	`
-  CREATE TABLE usuario_parroquias (
-    usuario_id   INTEGER NOT NULL REFERENCES usuarios(id),
-    parroquia_id INTEGER NOT NULL REFERENCES parroquias(id),
-    rol          TEXT    NOT NULL CHECK (rol IN ('admin_parroquia', 'usuario')),
-    principal    INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (usuario_id, parroquia_id)
-  );
-
-  CREATE VIEW membresias AS
-    SELECT id AS usuario_id, parroquia_id, rol, principal, 1 AS origen
-    FROM usuarios
-    WHERE parroquia_id IS NOT NULL
-    UNION ALL
-    SELECT usuario_id, parroquia_id, rol, principal, 0 AS origen
-    FROM usuario_parroquias;
-  `,
-	`
-  CREATE TABLE historial_partidas_respaldo AS SELECT * FROM historial_partidas;
-
-  DROP TABLE historial_partidas;
-
-  CREATE TABLE historial_partidas (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id     TEXT    NOT NULL UNIQUE,
-    sacramento_id INTEGER NOT NULL REFERENCES sacramentos(id),
-    usuario_id    INTEGER NOT NULL REFERENCES usuarios(id),
-    evento        TEXT    NOT NULL CHECK (evento IN ('registrada', 'importada', 'editada', 'correccion', 'cambio_pedido',
-                                                     'cambio_aprobado', 'cambio_rechazado', 'cambio_descartado', 'anulada',
-                                                     'rehabilitada')),
-    motivo        TEXT,
-    fecha         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  INSERT INTO historial_partidas (id, client_id, sacramento_id, usuario_id, evento, motivo, fecha)
-  SELECT id, client_id, sacramento_id, usuario_id, evento, motivo, fecha FROM historial_partidas_respaldo;
-
-  DROP TABLE historial_partidas_respaldo;
-
-  CREATE INDEX idx_historial_sacramento ON historial_partidas (sacramento_id);
-  `,
-	`
-  UPDATE personas
-  SET nombres = (
-    SELECT c.valor_anterior FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'nombres' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-    ORDER BY c.fecha_cambio, c.id LIMIT 1
-  )
-  WHERE EXISTS (
-    SELECT 1 FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'nombres' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-  );
-
-  UPDATE personas
-  SET apellido_paterno = (
-    SELECT c.valor_anterior FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_paterno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-    ORDER BY c.fecha_cambio, c.id LIMIT 1
-  )
-  WHERE EXISTS (
-    SELECT 1 FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_paterno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-  );
-
-  UPDATE personas
-  SET apellido_materno = (
-    SELECT c.valor_anterior FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_materno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-    ORDER BY c.fecha_cambio, c.id LIMIT 1
-  )
-  WHERE EXISTS (
-    SELECT 1 FROM cambios_persona c
-    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_materno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL
-  );
-  `,
-	`
-  UPDATE sync_cola SET version_base = version_base + 1
-  WHERE version_base IS NOT NULL AND client_id IN (
-    SELECT client_id FROM sacramentos
-    WHERE fecha_evento IS NOT NULL AND fecha_emision <> fecha_evento
-    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada')
-  );
-
-  UPDATE sacramentos
-  SET fecha_emision = fecha_evento, version = version + 1
-  WHERE fecha_evento IS NOT NULL AND fecha_emision <> fecha_evento
-    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada');
-  `,
-	`
-  CREATE TABLE sacramentos_respaldo AS SELECT * FROM sacramentos;
-
-  DROP TABLE sacramentos;
-
-  CREATE TABLE sacramentos (
-    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id              TEXT    NOT NULL UNIQUE,
-    tipo                   TEXT    NOT NULL CHECK (tipo IN ('matrimonio', 'bautismo', 'confirmacion')),
-    parroquia_id           INTEGER NOT NULL REFERENCES parroquias(id),
-    ministro_id            INTEGER REFERENCES ministros(id),
-    libro                  TEXT    NOT NULL,
-    folio                  TEXT    NOT NULL,
-    numero                 TEXT    NOT NULL,
-    fecha_emision          TEXT,
-    fecha_evento           TEXT,
-    anotaciones            TEXT,
-    estado                 TEXT    NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'anulado')),
-    anulado_por_usuario_id INTEGER REFERENCES usuarios(id),
-    anulado_en             TEXT,
-    motivo_anulacion       TEXT,
-    version                INTEGER NOT NULL DEFAULT 1,
-    created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    UNIQUE (id, tipo),
-    CHECK (
-      estado = 'vigente'
-      OR (anulado_por_usuario_id IS NOT NULL AND anulado_en IS NOT NULL
-          AND motivo_anulacion IS NOT NULL AND motivo_anulacion <> '')
-    )
-  );
-
-  INSERT INTO sacramentos
-    (id, client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,
-     estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, created_at, updated_at)
-  SELECT
-    id, client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,
-    estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, created_at, updated_at
-  FROM sacramentos_respaldo;
-
-  DROP TABLE sacramentos_respaldo;
-
-  CREATE INDEX idx_sacramentos_registro ON sacramentos (parroquia_id, tipo, libro, folio, numero);
-
-  CREATE TRIGGER trg_sacramentos_touch
-  AFTER UPDATE ON sacramentos
-  FOR EACH ROW
-  WHEN NEW.version = OLD.version
-  BEGIN
-    UPDATE sacramentos
-       SET version = OLD.version + 1,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = NEW.id;
-  END;
-
-  UPDATE sync_cola SET version_base = version_base + 1
-  WHERE version_base IS NOT NULL AND client_id IN (
-    SELECT client_id FROM sacramentos
-    WHERE fecha_evento IS NULL AND fecha_emision IS NOT NULL
-      AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada')
-  );
-
-  UPDATE sacramentos
-  SET fecha_emision = NULL, version = version + 1
-  WHERE fecha_evento IS NULL AND fecha_emision IS NOT NULL
-    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada');
-  `,
-	`
-  -- Historial de ministros y cuentas: igual que en el servidor (worker/src/db/migrations/0024).
-  CREATE TABLE historial_ministros_cuentas (
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_id          TEXT    NOT NULL UNIQUE,
-    parroquia_id       INTEGER REFERENCES parroquias(id),
-    entidad            TEXT    NOT NULL CHECK (entidad IN ('ministro', 'usuario')),
-    entidad_client_id  TEXT    NOT NULL,
-    usuario_client_id  TEXT,
-    evento             TEXT    NOT NULL CHECK (evento IN ('creado', 'editado', 'contrasena', 'deshabilitado', 'habilitado',
-                                                           'principal', 'parroquia_agregada', 'parroquia_quitada')),
-    detalle            TEXT,
-    fecha              TEXT    NOT NULL
-  );
-
-  CREATE INDEX idx_historial_ministros_cuentas_parroquia ON historial_ministros_cuentas (parroquia_id, fecha);
-  CREATE INDEX idx_historial_ministros_cuentas_entidad ON historial_ministros_cuentas (entidad, entidad_client_id);
-  `
-];
-//#endregion
-//#region electron/main/db/database.ts
-var HEX_KEY_PATTERN = /^[0-9a-f]{64}$/i;
-var NewerDatabaseError = class extends Error {};
-function migrate(db, migrations) {
-	const current_version = db.pragma("user_version", { simple: true });
-	if (current_version > migrations.length) throw new NewerDatabaseError(`La base local está en la versión ${current_version} y esta app solo conoce hasta la ${migrations.length}.`);
-	db.pragma("foreign_keys = OFF");
-	for (let i = current_version; i < migrations.length; i++) db.transaction(() => {
-		db.exec(migrations[i]);
-		if (db.pragma("foreign_key_check").length > 0) throw new Error("La migración dejó claves foráneas rotas.");
-		db.pragma(`user_version = ${i + 1}`);
+var On = [
+	"\n  CREATE TABLE parroquias (\n    id        INTEGER PRIMARY KEY,\n    nombre    TEXT    NOT NULL,\n    ubicacion TEXT,\n    activa    INTEGER NOT NULL DEFAULT 1\n  );\n\n  CREATE TABLE usuarios (\n    id               INTEGER PRIMARY KEY,\n    parroquia_id     INTEGER REFERENCES parroquias(id),\n    username         TEXT    NOT NULL UNIQUE,\n    rol              TEXT    NOT NULL CHECK (rol IN ('admin', 'usuario_parroquia')),\n    nombre           TEXT    NOT NULL,\n    apellido_paterno TEXT    NOT NULL,\n    apellido_materno TEXT    NOT NULL,\n    activo           INTEGER NOT NULL DEFAULT 1\n  );\n\n  CREATE TABLE ministros (\n    id               INTEGER PRIMARY KEY,\n    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),\n    titulo           TEXT,\n    nombre           TEXT    NOT NULL,\n    apellido_paterno TEXT    NOT NULL,\n    apellido_materno TEXT    NOT NULL,\n    activo           INTEGER NOT NULL DEFAULT 1\n  );\n\n  CREATE TABLE personas (\n    id               INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id        TEXT    NOT NULL UNIQUE,\n    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),\n    dni              TEXT    CHECK (dni IS NULL OR dni <> ''),\n    nombres          TEXT    NOT NULL,\n    apellido_paterno TEXT    NOT NULL,\n    apellido_materno TEXT    NOT NULL DEFAULT '',\n    fecha_nacimiento TEXT,\n    edad             INTEGER CHECK (edad IS NULL OR edad >= 0),\n    lugar_nacimiento TEXT,\n    padre            TEXT,\n    madre            TEXT,\n    version          INTEGER NOT NULL DEFAULT 1,\n    created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n  CREATE INDEX idx_personas_dni ON personas (dni) WHERE dni IS NOT NULL;\n  CREATE INDEX idx_personas_busqueda ON personas (nombres, apellido_paterno, apellido_materno);\n\n  CREATE TABLE sacramentos (\n    id                     INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id              TEXT    NOT NULL UNIQUE,\n    tipo                   TEXT    NOT NULL CHECK (tipo IN ('matrimonio', 'bautismo', 'confirmacion')),\n    parroquia_id           INTEGER NOT NULL REFERENCES parroquias(id),\n    ministro_id            INTEGER REFERENCES ministros(id),\n    libro                  TEXT    NOT NULL,\n    folio                  TEXT    NOT NULL,\n    numero                 TEXT    NOT NULL,\n    fecha_emision          TEXT    NOT NULL,\n    fecha_evento           TEXT,\n    anotaciones            TEXT,\n    estado                 TEXT    NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'anulado')),\n    anulado_por_usuario_id INTEGER REFERENCES usuarios(id),\n    anulado_en             TEXT,\n    motivo_anulacion       TEXT,\n    version                INTEGER NOT NULL DEFAULT 1,\n    created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    updated_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    -- Permite que cada subtipo enlace (id, tipo): un bautismo no puede colgar de un matrimonio.\n    UNIQUE (id, tipo),\n    CHECK (\n      estado = 'vigente'\n      OR (anulado_por_usuario_id IS NOT NULL AND anulado_en IS NOT NULL\n          AND motivo_anulacion IS NOT NULL AND motivo_anulacion <> '')\n    )\n  );\n  CREATE INDEX idx_sacramentos_registro ON sacramentos (parroquia_id, tipo, libro, folio, numero);\n\n  CREATE TABLE matrimonios (\n    sacramento_id                INTEGER PRIMARY KEY,\n    tipo                         TEXT    NOT NULL DEFAULT 'matrimonio' CHECK (tipo = 'matrimonio'),\n    conyuge_1_id                 INTEGER NOT NULL REFERENCES personas(id),\n    conyuge_2_id                 INTEGER NOT NULL REFERENCES personas(id),\n    lugar                        TEXT,\n    testigo_1                    TEXT,\n    testigo_2                    TEXT,\n    testigo_3                    TEXT,\n    testigo_4                    TEXT,\n    conyuge_1_bautismo_parroquia TEXT,\n    conyuge_1_bautismo_fecha     TEXT,\n    conyuge_2_bautismo_parroquia TEXT,\n    conyuge_2_bautismo_fecha     TEXT,\n    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo),\n    CHECK (conyuge_1_id <> conyuge_2_id)\n  );\n  CREATE INDEX idx_matrimonios_conyuge_1 ON matrimonios (conyuge_1_id);\n  CREATE INDEX idx_matrimonios_conyuge_2 ON matrimonios (conyuge_2_id);\n\n  CREATE TABLE bautismos (\n    sacramento_id INTEGER PRIMARY KEY,\n    tipo          TEXT    NOT NULL DEFAULT 'bautismo' CHECK (tipo = 'bautismo'),\n    persona_id    INTEGER NOT NULL REFERENCES personas(id),\n    padrino_1     TEXT,\n    padrino_2     TEXT,\n    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo)\n  );\n  CREATE INDEX idx_bautismos_persona ON bautismos (persona_id);\n\n  CREATE TABLE confirmaciones (\n    sacramento_id INTEGER PRIMARY KEY,\n    tipo          TEXT    NOT NULL DEFAULT 'confirmacion' CHECK (tipo = 'confirmacion'),\n    persona_id    INTEGER NOT NULL REFERENCES personas(id),\n    padrino_1     TEXT,\n    padrino_2     TEXT,\n    FOREIGN KEY (sacramento_id, tipo) REFERENCES sacramentos (id, tipo)\n  );\n  CREATE INDEX idx_confirmaciones_persona ON confirmaciones (persona_id);\n\n  CREATE TABLE cambios_persona (\n    id             INTEGER PRIMARY KEY AUTOINCREMENT,\n    -- Evita duplicar la corrección si se reenvía tras un corte de internet.\n    client_id      TEXT    NOT NULL UNIQUE,\n    persona_id     INTEGER NOT NULL REFERENCES personas(id),\n    sacramento_id  INTEGER REFERENCES sacramentos(id),\n    usuario_id     INTEGER NOT NULL REFERENCES usuarios(id),\n    campo_cambio   TEXT    NOT NULL,\n    valor_anterior TEXT,\n    valor_nuevo    TEXT,\n    fecha_cambio   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n  CREATE INDEX idx_cambios_persona ON cambios_persona (persona_id, fecha_cambio);\n\n  -- Cada UPDATE sube version, salvo que la sincronización ya la haya fijado.\n  CREATE TRIGGER trg_personas_touch\n  AFTER UPDATE ON personas\n  FOR EACH ROW\n  WHEN NEW.version = OLD.version\n  BEGIN\n    UPDATE personas\n       SET version = OLD.version + 1,\n           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n     WHERE id = NEW.id;\n  END;\n\n  CREATE TRIGGER trg_sacramentos_touch\n  AFTER UPDATE ON sacramentos\n  FOR EACH ROW\n  WHEN NEW.version = OLD.version\n  BEGIN\n    UPDATE sacramentos\n       SET version = OLD.version + 1,\n           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n     WHERE id = NEW.id;\n  END;\n  ",
+	"\n  CREATE TABLE ministros_nueva (\n    id               INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id        TEXT    NOT NULL UNIQUE,\n    parroquia_id     INTEGER NOT NULL REFERENCES parroquias(id),\n    titulo           TEXT,\n    nombre           TEXT    NOT NULL,\n    apellido_paterno TEXT    NOT NULL,\n    apellido_materno TEXT    NOT NULL,\n    activo           INTEGER NOT NULL DEFAULT 1,\n    version          INTEGER NOT NULL DEFAULT 1,\n    created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n\n  INSERT INTO ministros_nueva (id, client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo)\n  SELECT id, 'servidor-' || id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo\n  FROM ministros;\n\n  DROP TABLE ministros;\n  ALTER TABLE ministros_nueva RENAME TO ministros;\n\n  CREATE INDEX idx_ministros_busqueda ON ministros (nombre, apellido_paterno, apellido_materno);\n\n  CREATE TRIGGER trg_ministros_touch\n  AFTER UPDATE ON ministros\n  FOR EACH ROW\n  WHEN NEW.version = OLD.version\n  BEGIN\n    UPDATE ministros\n       SET version = OLD.version + 1,\n           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n     WHERE id = NEW.id;\n  END;\n  ",
+	"\n  -- Registros con cambios sin subir. Se envía su estado final, así que basta una fila por registro.\n  -- version_base: última versión que conoce el servidor; NULL si el registro aún no existe allí.\n  CREATE TABLE sync_cola (\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\n    entidad      TEXT    NOT NULL CHECK (entidad IN ('bautismo', 'confirmacion', 'matrimonio', 'ministro')),\n    client_id    TEXT    NOT NULL,\n    version_base INTEGER,\n    creado_en    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    UNIQUE (entidad, client_id)\n  );\n\n  INSERT INTO sync_cola (entidad, client_id)\n  SELECT tipo, client_id FROM sacramentos ORDER BY id;\n\n  INSERT INTO sync_cola (entidad, client_id)\n  SELECT 'ministro', client_id FROM ministros ORDER BY id;\n  ",
+	"\n  -- cola_id: identifica la fila mientras siga pendiente, para reconocer un reenvío tras un corte.\n  -- revision: sube con cada edición; si cambió durante el envío, la fila no se quita al confirmarse.\n  ALTER TABLE sync_cola ADD COLUMN cola_id TEXT NOT NULL DEFAULT '';\n  ALTER TABLE sync_cola ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;\n  ALTER TABLE sync_cola ADD COLUMN estado TEXT NOT NULL DEFAULT 'pendiente'\n    CHECK (estado IN ('pendiente', 'conflicto', 'rechazado'));\n  ALTER TABLE sync_cola ADD COLUMN motivo TEXT;\n  UPDATE sync_cola SET cola_id = lower(hex(randomblob(16)));\n\n  CREATE TABLE sync_estado (\n    clave TEXT PRIMARY KEY,\n    valor TEXT\n  );\n\n  -- Verificación para entrar sin internet. Solo existe para quien ya entró con conexión en esta PC.\n  CREATE TABLE credenciales_locales (\n    usuario_id     INTEGER PRIMARY KEY REFERENCES usuarios(id),\n    verificador    TEXT NOT NULL,\n    actualizado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n  ",
+	"\n  -- La edad pasa a ser una fecha aproximada en texto libre: los libros traen cosas como\n  -- \"22 AG 1978\" o \"(27 AÑOS AL DIA DE BODA)\". Las edades que ya había se conservan como \"N años\".\n  ALTER TABLE personas ADD COLUMN fecha_aproximada TEXT;\n  UPDATE personas SET fecha_aproximada = edad || ' años' WHERE edad IS NOT NULL;\n  ALTER TABLE personas DROP COLUMN edad;\n  ",
+	"\n  -- Tres roles (ver worker/src/db/migrations/0015_roles_y_correcciones.sql):\n  --   admin_general, admin_parroquia (el párroco) y usuario (un ayudante).\n  -- Un admin sin parroquia pasa a admin_general; las demás cuentas, a admin_parroquia.\n  --\n  -- Los usuarios ahora se pueden crear y editar en esta PC sin internet y subirse después:\n  --   client_id      los identifica ante el servidor (el mismo 'servidor-<id>' que puso su migración).\n  --   id negativo    una cuenta creada aquí que el servidor todavía no conoce; al subirla se cambia por el suyo.\n  --   password_hash_pendiente   la contraseña cambiada aquí que falta subir (PBKDF2, el formato del\n  --                             servidor). Se borra en cuanto el servidor la recibe.\n  CREATE TABLE usuarios_nueva (\n    id               INTEGER PRIMARY KEY,\n    client_id        TEXT    NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),\n    parroquia_id     INTEGER REFERENCES parroquias(id),\n    username         TEXT    NOT NULL UNIQUE,\n    rol              TEXT    NOT NULL CHECK (rol IN ('admin_general', 'admin_parroquia', 'usuario')),\n    nombre           TEXT    NOT NULL,\n    apellido_paterno TEXT    NOT NULL,\n    apellido_materno TEXT    NOT NULL,\n    activo           INTEGER NOT NULL DEFAULT 1,\n    principal        INTEGER NOT NULL DEFAULT 0,\n    password_hash_pendiente TEXT,\n    version          INTEGER NOT NULL DEFAULT 1,\n    updated_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n\n  INSERT INTO usuarios_nueva (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo)\n  SELECT id, 'servidor-' || id, parroquia_id, username,\n         CASE WHEN rol = 'admin' AND parroquia_id IS NULL THEN 'admin_general' ELSE 'admin_parroquia' END,\n         nombre, apellido_paterno, apellido_materno, activo\n  FROM usuarios;\n\n  DROP TABLE usuarios;\n  ALTER TABLE usuarios_nueva RENAME TO usuarios;\n\n  CREATE TRIGGER trg_usuarios_touch\n  AFTER UPDATE ON usuarios\n  FOR EACH ROW\n  WHEN NEW.version = OLD.version\n  BEGIN\n    UPDATE usuarios\n       SET version = OLD.version + 1,\n           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n     WHERE id = NEW.id;\n  END;\n\n  -- Una corrección pedida por un usuario queda 'pendiente' hasta que el admin_parroquia la revise.\n  ALTER TABLE cambios_persona ADD COLUMN estado TEXT NOT NULL DEFAULT 'aprobado'\n    CHECK (estado IN ('pendiente', 'aprobado', 'rechazado'));\n  ALTER TABLE cambios_persona ADD COLUMN revisado_por_usuario_id INTEGER REFERENCES usuarios(id);\n  ALTER TABLE cambios_persona ADD COLUMN revisado_en TEXT;\n\n  -- La cola también lleva usuarios.\n  CREATE TABLE sync_cola_nueva (\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\n    entidad      TEXT    NOT NULL CHECK (entidad IN ('bautismo', 'confirmacion', 'matrimonio', 'ministro', 'usuario')),\n    client_id    TEXT    NOT NULL,\n    version_base INTEGER,\n    creado_en    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    cola_id      TEXT    NOT NULL DEFAULT '',\n    revision     INTEGER NOT NULL DEFAULT 1,\n    estado       TEXT    NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'conflicto', 'rechazado')),\n    motivo       TEXT,\n    UNIQUE (entidad, client_id)\n  );\n\n  INSERT INTO sync_cola_nueva (id, entidad, client_id, version_base, creado_en, cola_id, revision, estado, motivo)\n  SELECT id, entidad, client_id, version_base, creado_en, cola_id, revision, estado, motivo FROM sync_cola;\n\n  DROP TABLE sync_cola;\n  ALTER TABLE sync_cola_nueva RENAME TO sync_cola;\n  ",
+	"\n  ALTER TABLE sacramentos ADD COLUMN anotaciones_propuestas TEXT;\n  ",
+	"\n  CREATE TABLE solicitudes_cambio (\n    id                      INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id               TEXT    NOT NULL UNIQUE,\n    sacramento_id           INTEGER NOT NULL REFERENCES sacramentos(id),\n    usuario_id              INTEGER NOT NULL REFERENCES usuarios(id),\n    parte                   TEXT    NOT NULL CHECK (parte IN ('sacramento', 'persona', 'conyuge_1', 'conyuge_2', 'detalle')),\n    campo                   TEXT    NOT NULL,\n    tipo                    TEXT    NOT NULL CHECK (tipo IN ('digitacion', 'nota_marginal')),\n    valor_anterior          TEXT,\n    valor_nuevo             TEXT,\n    estado                  TEXT    NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobado', 'rechazado', 'descartado')),\n    motivo                  TEXT,\n    revisado_por_usuario_id INTEGER REFERENCES usuarios(id),\n    revisado_en             TEXT,\n    creado_en               TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n\n  CREATE INDEX idx_solicitudes_sacramento ON solicitudes_cambio (sacramento_id);\n\n  CREATE TABLE historial_partidas (\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id     TEXT    NOT NULL UNIQUE,\n    sacramento_id INTEGER NOT NULL REFERENCES sacramentos(id),\n    usuario_id    INTEGER NOT NULL REFERENCES usuarios(id),\n    evento        TEXT    NOT NULL CHECK (evento IN ('registrada', 'importada', 'editada', 'correccion', 'cambio_pedido',\n                                                     'cambio_aprobado', 'cambio_rechazado', 'cambio_descartado', 'anulada')),\n    motivo        TEXT,\n    fecha         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n\n  CREATE INDEX idx_historial_sacramento ON historial_partidas (sacramento_id);\n\n  CREATE TABLE historial_campos (\n    id             INTEGER PRIMARY KEY AUTOINCREMENT,\n    historial_id   INTEGER NOT NULL REFERENCES historial_partidas(id),\n    parte          TEXT    NOT NULL,\n    campo          TEXT    NOT NULL,\n    valor_anterior TEXT,\n    valor_nuevo    TEXT\n  );\n\n  CREATE INDEX idx_historial_campos ON historial_campos (historial_id);\n\n  -- Las correcciones de nombres pendientes: la misma client_id que tenían.\n  INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)\n  SELECT\n    c.client_id,\n    c.sacramento_id,\n    c.usuario_id,\n    CASE\n      WHEN EXISTS (SELECT 1 FROM matrimonios m WHERE m.sacramento_id = c.sacramento_id AND m.conyuge_1_id = c.persona_id) THEN 'conyuge_1'\n      WHEN EXISTS (SELECT 1 FROM matrimonios m WHERE m.sacramento_id = c.sacramento_id AND m.conyuge_2_id = c.persona_id) THEN 'conyuge_2'\n      ELSE 'persona'\n    END,\n    c.campo_cambio,\n    'nota_marginal',\n    c.valor_anterior,\n    c.valor_nuevo,\n    c.fecha_cambio\n  FROM cambios_persona c\n  WHERE c.estado = 'pendiente' AND c.sacramento_id IS NOT NULL;\n\n  -- La nota propuesta: la pidió quien pidió la corrección que iba con ella.\n  INSERT INTO solicitudes_cambio (client_id, sacramento_id, usuario_id, parte, campo, tipo, valor_anterior, valor_nuevo, creado_en)\n  SELECT\n    s.client_id || '-nota',\n    s.id,\n    c.usuario_id,\n    'sacramento',\n    'anotaciones',\n    'digitacion',\n    s.anotaciones,\n    s.anotaciones_propuestas,\n    c.fecha_cambio\n  FROM sacramentos s\n  JOIN cambios_persona c ON c.id = (SELECT MIN(id) FROM cambios_persona WHERE sacramento_id = s.id AND estado = 'pendiente')\n  WHERE s.anotaciones_propuestas IS NOT NULL;\n\n  DELETE FROM cambios_persona WHERE estado = 'pendiente';\n\n  ALTER TABLE sacramentos DROP COLUMN anotaciones_propuestas;\n  ",
+	"\n  UPDATE usuarios SET principal = 1\n  WHERE id IN (\n    SELECT MIN(a.id) FROM usuarios a\n    WHERE a.rol = 'admin_parroquia' AND a.activo = 1 AND a.id > 0\n      AND NOT EXISTS (SELECT 1 FROM usuarios p WHERE p.principal = 1 AND p.parroquia_id = a.parroquia_id)\n    GROUP BY a.parroquia_id\n  );\n  ",
+	"\n  CREATE TABLE usuario_parroquias (\n    usuario_id   INTEGER NOT NULL REFERENCES usuarios(id),\n    parroquia_id INTEGER NOT NULL REFERENCES parroquias(id),\n    rol          TEXT    NOT NULL CHECK (rol IN ('admin_parroquia', 'usuario')),\n    principal    INTEGER NOT NULL DEFAULT 0,\n    PRIMARY KEY (usuario_id, parroquia_id)\n  );\n\n  CREATE VIEW membresias AS\n    SELECT id AS usuario_id, parroquia_id, rol, principal, 1 AS origen\n    FROM usuarios\n    WHERE parroquia_id IS NOT NULL\n    UNION ALL\n    SELECT usuario_id, parroquia_id, rol, principal, 0 AS origen\n    FROM usuario_parroquias;\n  ",
+	"\n  CREATE TABLE historial_partidas_respaldo AS SELECT * FROM historial_partidas;\n\n  DROP TABLE historial_partidas;\n\n  CREATE TABLE historial_partidas (\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id     TEXT    NOT NULL UNIQUE,\n    sacramento_id INTEGER NOT NULL REFERENCES sacramentos(id),\n    usuario_id    INTEGER NOT NULL REFERENCES usuarios(id),\n    evento        TEXT    NOT NULL CHECK (evento IN ('registrada', 'importada', 'editada', 'correccion', 'cambio_pedido',\n                                                     'cambio_aprobado', 'cambio_rechazado', 'cambio_descartado', 'anulada',\n                                                     'rehabilitada')),\n    motivo        TEXT,\n    fecha         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))\n  );\n\n  INSERT INTO historial_partidas (id, client_id, sacramento_id, usuario_id, evento, motivo, fecha)\n  SELECT id, client_id, sacramento_id, usuario_id, evento, motivo, fecha FROM historial_partidas_respaldo;\n\n  DROP TABLE historial_partidas_respaldo;\n\n  CREATE INDEX idx_historial_sacramento ON historial_partidas (sacramento_id);\n  ",
+	"\n  UPDATE personas\n  SET nombres = (\n    SELECT c.valor_anterior FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'nombres' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n    ORDER BY c.fecha_cambio, c.id LIMIT 1\n  )\n  WHERE EXISTS (\n    SELECT 1 FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'nombres' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n  );\n\n  UPDATE personas\n  SET apellido_paterno = (\n    SELECT c.valor_anterior FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_paterno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n    ORDER BY c.fecha_cambio, c.id LIMIT 1\n  )\n  WHERE EXISTS (\n    SELECT 1 FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_paterno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n  );\n\n  UPDATE personas\n  SET apellido_materno = (\n    SELECT c.valor_anterior FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_materno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n    ORDER BY c.fecha_cambio, c.id LIMIT 1\n  )\n  WHERE EXISTS (\n    SELECT 1 FROM cambios_persona c\n    WHERE c.persona_id = personas.id AND c.campo_cambio = 'apellido_materno' AND c.estado = 'aprobado' AND c.valor_anterior IS NOT NULL\n  );\n  ",
+	"\n  UPDATE sync_cola SET version_base = version_base + 1\n  WHERE version_base IS NOT NULL AND client_id IN (\n    SELECT client_id FROM sacramentos\n    WHERE fecha_evento IS NOT NULL AND fecha_emision <> fecha_evento\n    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada')\n  );\n\n  UPDATE sacramentos\n  SET fecha_emision = fecha_evento, version = version + 1\n  WHERE fecha_evento IS NOT NULL AND fecha_emision <> fecha_evento\n    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada');\n  ",
+	"\n  CREATE TABLE sacramentos_respaldo AS SELECT * FROM sacramentos;\n\n  DROP TABLE sacramentos;\n\n  CREATE TABLE sacramentos (\n    id                     INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id              TEXT    NOT NULL UNIQUE,\n    tipo                   TEXT    NOT NULL CHECK (tipo IN ('matrimonio', 'bautismo', 'confirmacion')),\n    parroquia_id           INTEGER NOT NULL REFERENCES parroquias(id),\n    ministro_id            INTEGER REFERENCES ministros(id),\n    libro                  TEXT    NOT NULL,\n    folio                  TEXT    NOT NULL,\n    numero                 TEXT    NOT NULL,\n    fecha_emision          TEXT,\n    fecha_evento           TEXT,\n    anotaciones            TEXT,\n    estado                 TEXT    NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'anulado')),\n    anulado_por_usuario_id INTEGER REFERENCES usuarios(id),\n    anulado_en             TEXT,\n    motivo_anulacion       TEXT,\n    version                INTEGER NOT NULL DEFAULT 1,\n    created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    updated_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),\n    UNIQUE (id, tipo),\n    CHECK (\n      estado = 'vigente'\n      OR (anulado_por_usuario_id IS NOT NULL AND anulado_en IS NOT NULL\n          AND motivo_anulacion IS NOT NULL AND motivo_anulacion <> '')\n    )\n  );\n\n  INSERT INTO sacramentos\n    (id, client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,\n     estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, created_at, updated_at)\n  SELECT\n    id, client_id, tipo, parroquia_id, ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,\n    estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, created_at, updated_at\n  FROM sacramentos_respaldo;\n\n  DROP TABLE sacramentos_respaldo;\n\n  CREATE INDEX idx_sacramentos_registro ON sacramentos (parroquia_id, tipo, libro, folio, numero);\n\n  CREATE TRIGGER trg_sacramentos_touch\n  AFTER UPDATE ON sacramentos\n  FOR EACH ROW\n  WHEN NEW.version = OLD.version\n  BEGIN\n    UPDATE sacramentos\n       SET version = OLD.version + 1,\n           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n     WHERE id = NEW.id;\n  END;\n\n  UPDATE sync_cola SET version_base = version_base + 1\n  WHERE version_base IS NOT NULL AND client_id IN (\n    SELECT client_id FROM sacramentos\n    WHERE fecha_evento IS NULL AND fecha_emision IS NOT NULL\n      AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada')\n  );\n\n  UPDATE sacramentos\n  SET fecha_emision = NULL, version = version + 1\n  WHERE fecha_evento IS NULL AND fecha_emision IS NOT NULL\n    AND EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = sacramentos.id AND h.evento = 'importada');\n  ",
+	"\n  -- Historial de ministros y cuentas: igual que en el servidor (worker/src/db/migrations/0024).\n  CREATE TABLE historial_ministros_cuentas (\n    id                 INTEGER PRIMARY KEY AUTOINCREMENT,\n    client_id          TEXT    NOT NULL UNIQUE,\n    parroquia_id       INTEGER REFERENCES parroquias(id),\n    entidad            TEXT    NOT NULL CHECK (entidad IN ('ministro', 'usuario')),\n    entidad_client_id  TEXT    NOT NULL,\n    usuario_client_id  TEXT,\n    evento             TEXT    NOT NULL CHECK (evento IN ('creado', 'editado', 'contrasena', 'deshabilitado', 'habilitado',\n                                                           'principal', 'parroquia_agregada', 'parroquia_quitada')),\n    detalle            TEXT,\n    fecha              TEXT    NOT NULL\n  );\n\n  CREATE INDEX idx_historial_ministros_cuentas_parroquia ON historial_ministros_cuentas (parroquia_id, fecha);\n  CREATE INDEX idx_historial_ministros_cuentas_entidad ON historial_ministros_cuentas (entidad, entidad_client_id);\n  "
+], kn = /^[0-9a-f]{64}$/i, An = class extends Error {};
+function jn(e, t) {
+	let n = e.pragma("user_version", { simple: !0 });
+	if (n > t.length) throw new An(`La base local está en la versión ${n} y esta app solo conoce hasta la ${t.length}.`);
+	e.pragma("foreign_keys = OFF");
+	for (let r = n; r < t.length; r++) e.transaction(() => {
+		if (e.exec(t[r]), e.pragma("foreign_key_check").length > 0) throw Error("La migración dejó claves foráneas rotas.");
+		e.pragma(`user_version = ${r + 1}`);
 	})();
-	db.pragma("foreign_keys = ON");
+	e.pragma("foreign_keys = ON");
 }
-function open_local_database(file_path, hex_key, migrations = LOCAL_MIGRATIONS) {
-	if (!HEX_KEY_PATTERN.test(hex_key)) throw new Error("La clave de la base local debe tener 32 bytes en hexadecimal.");
-	const db = new Database(file_path);
+function Mn(e, t, n = On) {
+	if (!kn.test(t)) throw Error("La clave de la base local debe tener 32 bytes en hexadecimal.");
+	let r = new x(e);
 	try {
-		db.pragma(`cipher='chacha20'`);
-		db.pragma(`hexkey='${hex_key}'`);
-		db.prepare("SELECT count(*) FROM sqlite_master").get();
-		db.pragma("foreign_keys = ON");
-		db.pragma("journal_mode = WAL");
-		db.pragma("synchronous = FULL");
-		migrate(db, migrations);
-		return db;
-	} catch (error) {
-		db.close();
-		throw error;
+		return r.pragma("cipher='chacha20'"), r.pragma(`hexkey='${t}'`), r.prepare("SELECT count(*) FROM sqlite_master").get(), r.pragma("foreign_keys = ON"), r.pragma("journal_mode = WAL"), r.pragma("synchronous = FULL"), jn(r, n), r;
+	} catch (e) {
+		throw r.close(), e;
 	}
 }
-function is_unreadable(error) {
-	const code = error?.code ?? "";
-	return code.startsWith("SQLITE_NOTADB") || code.startsWith("SQLITE_CORRUPT");
+function Nn(e) {
+	let t = e?.code ?? "";
+	return t.startsWith("SQLITE_NOTADB") || t.startsWith("SQLITE_CORRUPT");
 }
-function local_paths(directory) {
+function Pn(e) {
 	return {
-		directory,
-		database: path.join(directory, FILE_NAMES.database),
-		key: path.join(directory, FILE_NAMES.key),
-		device: path.join(directory, FILE_NAMES.device),
-		temp_database: path.join(directory, FILE_NAMES.temp_database),
-		temp_key: path.join(directory, FILE_NAMES.temp_key),
-		set_aside_folder: path.join(directory, FILE_NAMES.set_aside_folder)
+		directory: e,
+		database: s.join(e, Te.database),
+		key: s.join(e, Te.key),
+		device: s.join(e, Te.device),
+		temp_database: s.join(e, Te.temp_database),
+		temp_key: s.join(e, Te.temp_key),
+		set_aside_folder: s.join(e, Te.set_aside_folder)
 	};
 }
-function device_id(paths) {
-	if (existsSync(paths.device)) return readFileSync(paths.device, "utf8").trim();
-	const id = randomUUID();
-	writeFileSync(paths.device, id);
-	return id;
+function Fn(e) {
+	if (u(e.device)) return f(e.device, "utf8").trim();
+	let t = T();
+	return _(e.device, t), t;
 }
-function move_with_extra_files(from, to) {
-	for (const suffix of [
+function In(e, t) {
+	for (let n of [
 		"",
 		"-wal",
 		"-shm"
-	]) if (existsSync(from + suffix)) renameSync(from + suffix, to + suffix);
+	]) u(e + n) && m(e + n, t + n);
 }
-function remove_with_extra_files(file) {
-	for (const suffix of [
+function Ln(e) {
+	for (let t of [
 		"",
 		"-wal",
 		"-shm"
-	]) rmSync(file + suffix, { force: true });
+	]) h(e + t, { force: !0 });
 }
-function clean_set_aside(paths) {
-	if (!existsSync(paths.set_aside_folder)) return;
-	readdirSync(paths.set_aside_folder).filter((name) => name.endsWith(".db")).sort().reverse().forEach((name, index) => {
-		const file = path.join(paths.set_aside_folder, name);
-		const too_old = Date.now() - statSync(file).mtimeMs > SET_ASIDE_DAYS_MS;
-		if (index > 0 || too_old) remove_with_extra_files(file);
+function Rn(e) {
+	u(e.set_aside_folder) && p(e.set_aside_folder).filter((e) => e.endsWith(".db")).sort().reverse().forEach((t, n) => {
+		let r = s.join(e.set_aside_folder, t), i = Date.now() - g(r).mtimeMs > Ee;
+		(n > 0 || i) && Ln(r);
 	});
 }
-function set_aside(paths) {
-	if (!existsSync(paths.database)) return;
-	mkdirSync(paths.set_aside_folder, { recursive: true });
-	const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-	move_with_extra_files(paths.database, path.join(paths.set_aside_folder, `prelatura-local-${stamp}.db`));
-	clean_set_aside(paths);
+function zn(e) {
+	if (!u(e.database)) return;
+	d(e.set_aside_folder, { recursive: !0 });
+	let t = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
+	In(e.database, s.join(e.set_aside_folder, `prelatura-local-${t}.db`)), Rn(e);
 }
-function open_or_detect(paths, keys) {
-	clean_set_aside(paths);
-	const key = keys.read(paths.key);
-	if (!existsSync(paths.database)) {
-		const created_key = key ?? new_key();
-		const db = open_local_database(paths.database, created_key);
-		if (!key) keys.write(paths.key, created_key);
-		return {
+function Bn(e, t) {
+	Rn(e);
+	let n = t.read(e.key);
+	if (!u(e.database)) {
+		let r = n ?? gn(), i = Mn(e.database, r);
+		return n || t.write(e.key, r), {
 			status: "open",
-			db,
-			key: created_key
+			db: i,
+			key: r
 		};
 	}
-	if (!key) return { status: "needs-recovery" };
+	if (!n) return { status: "needs-recovery" };
 	try {
-		const db = open_local_database(paths.database, key);
-		remove_with_extra_files(paths.temp_database);
-		rmSync(paths.temp_key, { force: true });
-		return {
+		let t = Mn(e.database, n);
+		return Ln(e.temp_database), h(e.temp_key, { force: !0 }), {
 			status: "open",
-			db,
-			key
+			db: t,
+			key: n
 		};
-	} catch (error) {
-		if (error instanceof NewerDatabaseError) return {
+	} catch (e) {
+		if (e instanceof An) return {
 			status: "failed",
 			message: "La base local es de una versión más nueva. Actualice la aplicación."
 		};
-		if (is_unreadable(error)) return { status: "needs-recovery" };
-		throw error;
+		if (Nn(e)) return { status: "needs-recovery" };
+		throw e;
 	}
 }
-function open_with_key_copy(paths, keys, key) {
+function Vn(e, t, n) {
 	try {
-		const db = open_local_database(paths.database, key);
-		keys.write(paths.key, key);
-		return db;
-	} catch (error) {
-		if (!is_unreadable(error)) throw error;
+		let r = Mn(e.database, n);
+		return t.write(e.key, n), r;
+	} catch (e) {
+		if (!Nn(e)) throw e;
 		return null;
 	}
 }
-function open_temp_database(paths, keys) {
-	let key = keys.read(paths.temp_key);
-	if (!key || !existsSync(paths.temp_database)) {
-		remove_with_extra_files(paths.temp_database);
-		key = new_key();
-		keys.write(paths.temp_key, key);
-	}
+function Hn(e, t) {
+	let n = t.read(e.temp_key);
+	(!n || !u(e.temp_database)) && (Ln(e.temp_database), n = gn(), t.write(e.temp_key, n));
 	try {
 		return {
-			db: open_local_database(paths.temp_database, key),
-			key
+			db: Mn(e.temp_database, n),
+			key: n
 		};
-	} catch (error) {
-		if (!is_unreadable(error)) throw error;
-		remove_with_extra_files(paths.temp_database);
-		return {
-			db: open_local_database(paths.temp_database, key),
-			key
+	} catch (t) {
+		if (!Nn(t)) throw t;
+		return Ln(e.temp_database), {
+			db: Mn(e.temp_database, n),
+			key: n
 		};
 	}
 }
-function create_temp_database(paths, keys, migrations) {
-	remove_with_extra_files(paths.temp_database);
-	const key = new_key();
-	keys.write(paths.temp_key, key);
-	return {
-		db: open_local_database(paths.temp_database, key, migrations),
-		key
+function Un(e, t, n) {
+	Ln(e.temp_database);
+	let r = gn();
+	return t.write(e.temp_key, r), {
+		db: Mn(e.temp_database, r, n),
+		key: r
 	};
 }
-function install_temp_database(paths, keys, key) {
-	set_aside(paths);
-	move_with_extra_files(paths.temp_database, paths.database);
-	keys.write(paths.key, key);
-	rmSync(paths.temp_key, { force: true });
-	return open_local_database(paths.database, key);
+function Wn(e, t, n) {
+	return zn(e), In(e.temp_database, e.database), t.write(e.key, n), h(e.temp_key, { force: !0 }), Mn(e.database, n);
 }
 //#endregion
 //#region electron/main/db/app_database.ts
-var database = null;
-var database_key = null;
-var needs_recovery = false;
-var unavailable_message = "La base local no está disponible.";
-function check_secure_storage() {
-	if (!safeStorage.isEncryptionAvailable()) throw new Error("El sistema operativo no ofrece almacenamiento seguro para la clave.");
+var Gn = null, Kn = null, qn = !1, Jn = "La base local no está disponible.";
+function Yn() {
+	if (!a.isEncryptionAvailable()) throw Error("El sistema operativo no ofrece almacenamiento seguro para la clave.");
 }
-function read_key_file(key_path) {
-	check_secure_storage();
-	if (!existsSync(key_path)) return null;
+function Xn(e) {
+	if (Yn(), !u(e)) return null;
 	try {
-		return safeStorage.decryptString(readFileSync(key_path));
+		return a.decryptString(f(e));
 	} catch {
 		return null;
 	}
 }
-function write_key_file(key_path, key) {
-	check_secure_storage();
-	writeFileSync(key_path, safeStorage.encryptString(key), { mode: 384 });
+function Zn(e, t) {
+	Yn(), _(e, a.encryptString(t), { mode: 384 });
 }
-var KEY_STORE = {
-	read: read_key_file,
-	write: write_key_file
+var Qn = {
+	read: Xn,
+	write: Zn
 };
-function database_paths() {
-	return local_paths(app.getPath("userData"));
+function $n() {
+	return Pn(n.getPath("userData"));
 }
-function is_old_data(db) {
-	if (Number(get_sync_value(db, SYNC_KEYS.data_version) ?? 0) >= 2) return false;
-	return db.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() > 0;
+function er(e) {
+	return Number(ht(e, L.data_version) ?? 0) >= 2 ? !1 : e.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() > 0;
 }
-function open_current_data(paths) {
-	const result = open_or_detect(paths, KEY_STORE);
-	if (result.status !== "open" || !is_old_data(result.db)) return result;
-	info("La base local es de una versión anterior de los datos: se borra y se carga el paquete inicial.");
-	result.db.close();
-	remove_with_extra_files(paths.database);
-	return open_or_detect(paths, KEY_STORE);
+function tr(e) {
+	let t = Bn(e, Qn);
+	return t.status !== "open" || !er(t.db) ? t : (un("La base local es de una versión anterior de los datos: se borra y se carga el paquete inicial."), t.db.close(), Ln(e.database), Bn(e, Qn));
 }
-function open_at_startup() {
-	const result = open_current_data(database_paths());
-	if (result.status === "open") {
-		set_sync_value(result.db, SYNC_KEYS.data_version, String(2));
-		database = result.db;
-		database_key = result.key;
-	} else if (result.status === "needs-recovery") {
-		needs_recovery = true;
-		unavailable_message = "La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.";
-	} else unavailable_message = result.message;
+function nr() {
+	let e = tr($n());
+	e.status === "open" ? (U(e.db, L.data_version, "2"), Gn = e.db, Kn = e.key) : e.status === "needs-recovery" ? (qn = !0, Jn = "La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.") : Jn = e.message;
 }
-function get_database() {
-	if (!database) throw new ServiceError(unavailable_message, 503);
-	return database;
+function W() {
+	if (!Gn) throw new R(Jn, 503);
+	return Gn;
 }
-function current_key() {
-	return database_key;
+function rr() {
+	return Kn;
 }
-function database_needs_recovery() {
-	return needs_recovery;
+function ir() {
+	return qn;
 }
-function use_database(db, key) {
-	set_sync_value(db, SYNC_KEYS.data_version, String(2));
-	database = db;
-	database_key = key;
-	needs_recovery = false;
+function ar(e, t) {
+	U(e, L.data_version, "2"), Gn = e, Kn = t, qn = !1;
 }
-function close_database() {
-	database?.close();
-	database = null;
-	database_key = null;
+function or() {
+	Gn?.close(), Gn = null, Kn = null;
 }
 //#endregion
 //#region electron/main/models/staff_history.ts
-function changes_text(changes) {
-	const parts = changes.filter((change) => (change.before ?? "") !== (change.after ?? "")).map((change) => `${change.label}: ${change.before || "(vacío)"} → ${change.after || "(vacío)"}`);
-	return parts.length > 0 ? parts.join("; ") : null;
+function sr(e) {
+	let t = e.filter((e) => (e.before ?? "") !== (e.after ?? "")).map((e) => `${e.label}: ${e.before || "(vacío)"} → ${e.after || "(vacío)"}`);
+	return t.length > 0 ? t.join("; ") : null;
 }
-function add_staff_history(db, session, entity, entity_client_id, parish_id, event, detail = null) {
-	const actor = db.prepare("SELECT client_id FROM usuarios WHERE id = ?").pluck().get(session.user_id);
-	db.prepare(`INSERT INTO historial_ministros_cuentas
-			(client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(crypto.randomUUID(), parish_id, entity, entity_client_id, actor ?? null, event, detail, (/* @__PURE__ */ new Date()).toISOString());
+function cr(e, t, n, r, i, a, o = null) {
+	let s = e.prepare("SELECT client_id FROM usuarios WHERE id = ?").pluck().get(t.user_id);
+	e.prepare("INSERT INTO historial_ministros_cuentas\n			(client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha)\n		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(crypto.randomUUID(), i, n, r, s ?? null, a, o, (/* @__PURE__ */ new Date()).toISOString());
 }
-function read_staff_history_data(db, entity, entity_client_id) {
-	return db.prepare(`SELECT client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha
-			 FROM historial_ministros_cuentas WHERE entidad = ? AND entidad_client_id = ? ORDER BY id`).all(entity, entity_client_id);
+function lr(e, t, n) {
+	return e.prepare("SELECT client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha\n			 FROM historial_ministros_cuentas WHERE entidad = ? AND entidad_client_id = ? ORDER BY id").all(t, n);
 }
-function save_downloaded_staff_history(db, entries) {
-	const insert = db.prepare(`INSERT INTO historial_ministros_cuentas
-			(client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha)
-		 VALUES (@client_id, @parroquia_id, @entidad, @entidad_client_id, @usuario_client_id, @evento, @detalle, @fecha)
-		 ON CONFLICT (client_id) DO NOTHING`);
-	for (const entry of entries) insert.run(entry);
+function ur(e, t) {
+	let n = e.prepare("INSERT INTO historial_ministros_cuentas\n			(client_id, parroquia_id, entidad, entidad_client_id, usuario_client_id, evento, detalle, fecha)\n		 VALUES (@client_id, @parroquia_id, @entidad, @entidad_client_id, @usuario_client_id, @evento, @detalle, @fecha)\n		 ON CONFLICT (client_id) DO NOTHING");
+	for (let e of t) n.run(e);
 }
 //#endregion
 //#region electron/main/sync/records.ts
-var MissingReferenceError = class extends Error {};
-function allow_version_write(db, table, id) {
-	db.prepare(`UPDATE ${table} SET version = -1 WHERE id = ?`).run(id);
+var dr = class extends Error {};
+function fr(e, t, n) {
+	e.prepare(`UPDATE ${t} SET version = -1 WHERE id = ?`).run(n);
 }
-function table_of(entity) {
-	if (entity === "ministro") return "ministros";
-	if (entity === "usuario") return "usuarios";
-	return "sacramentos";
+function pr(e) {
+	return e === "ministro" ? "ministros" : e === "usuario" ? "usuarios" : "sacramentos";
 }
-function set_server_version(db, entity, client_id, version) {
-	db.prepare(`UPDATE ${table_of(entity)} SET version = ? WHERE client_id = ? AND version <> ?`).run(version, client_id, version);
+function mr(e, t, n, r) {
+	e.prepare(`UPDATE ${pr(t)} SET version = ? WHERE client_id = ? AND version <> ?`).run(r, n, r);
 }
-function read_local_minister(db, client_id) {
+function hr(e, t) {
 	return {
-		...db.prepare("SELECT client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo FROM ministros WHERE client_id = ?").get(client_id),
-		historial: read_staff_history_data(db, "ministro", client_id)
+		...e.prepare("SELECT client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo FROM ministros WHERE client_id = ?").get(t),
+		historial: lr(e, "ministro", t)
 	};
 }
-function read_local_user(db, client_id) {
+function gr(e, t) {
 	return {
-		...db.prepare(`SELECT client_id, id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo,
-				password_hash_pendiente AS password_hash
-			 FROM usuarios WHERE client_id = ?`).get(client_id),
-		historial: read_staff_history_data(db, "usuario", client_id)
+		...e.prepare("SELECT client_id, id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo,\n				password_hash_pendiente AS password_hash\n			 FROM usuarios WHERE client_id = ?").get(t),
+		historial: lr(e, "usuario", t)
 	};
 }
-function read_local_record(db, client_id) {
-	const sacrament = db.prepare(`SELECT s.id, s.tipo, s.client_id, s.parroquia_id, m.client_id AS ministro_client_id, s.libro, s.folio, s.numero,
-				s.fecha_emision, s.fecha_evento, s.anotaciones, s.estado, s.anulado_por_usuario_id, s.anulado_en, s.motivo_anulacion
-			 FROM sacramentos s
-			 LEFT JOIN ministros m ON m.id = s.ministro_id
-			 WHERE s.client_id = ?`).get(client_id);
-	const type = sacrament.tipo;
-	const detail_row = db.prepare(`SELECT * FROM ${detail_table(type)} WHERE sacramento_id = ?`).get(sacrament.id);
-	const read_person = db.prepare(`SELECT client_id, ${PERSON_COLUMNS.join(", ")} FROM personas WHERE id = ?`);
-	const people = [];
-	for (const column of person_columns(type)) people.push(read_person.get(detail_row[column]));
-	const detail = {};
-	for (const column of detail_columns(type)) detail[column] = detail_row[column];
-	const corrections = db.prepare(`SELECT c.client_id, p.client_id AS persona_client_id, c.usuario_id, c.campo_cambio, c.valor_anterior, c.valor_nuevo, c.fecha_cambio,
-				c.estado, c.revisado_por_usuario_id, c.revisado_en
-			 FROM cambios_persona c
-			 JOIN personas p ON p.id = c.persona_id
-			 WHERE c.sacramento_id = ?
-			 ORDER BY c.id`).all(sacrament.id);
+function _r(e, t) {
+	let n = e.prepare("SELECT s.id, s.tipo, s.client_id, s.parroquia_id, m.client_id AS ministro_client_id, s.libro, s.folio, s.numero,\n				s.fecha_emision, s.fecha_evento, s.anotaciones, s.estado, s.anulado_por_usuario_id, s.anulado_en, s.motivo_anulacion\n			 FROM sacramentos s\n			 LEFT JOIN ministros m ON m.id = s.ministro_id\n			 WHERE s.client_id = ?").get(t), r = n.tipo, i = e.prepare(`SELECT * FROM ${xt(r)} WHERE sacramento_id = ?`).get(n.id), a = e.prepare(`SELECT client_id, ${le.join(", ")} FROM personas WHERE id = ?`), o = [];
+	for (let e of St(r)) o.push(a.get(i[e]));
+	let s = {};
+	for (let e of de(r)) s[e] = i[e];
+	let c = e.prepare("SELECT c.client_id, p.client_id AS persona_client_id, c.usuario_id, c.campo_cambio, c.valor_anterior, c.valor_nuevo, c.fecha_cambio,\n				c.estado, c.revisado_por_usuario_id, c.revisado_en\n			 FROM cambios_persona c\n			 JOIN personas p ON p.id = c.persona_id\n			 WHERE c.sacramento_id = ?\n			 ORDER BY c.id").all(n.id);
 	return {
-		tipo: type,
-		client_id: sacrament.client_id,
-		parroquia_id: sacrament.parroquia_id,
-		ministro_client_id: sacrament.ministro_client_id,
-		libro: sacrament.libro,
-		folio: sacrament.folio,
-		numero: sacrament.numero,
-		fecha_emision: sacrament.fecha_emision,
-		fecha_evento: sacrament.fecha_evento,
-		anotaciones: sacrament.anotaciones,
-		estado: sacrament.estado,
-		anulado_por_usuario_id: sacrament.anulado_por_usuario_id,
-		anulado_en: sacrament.anulado_en,
-		motivo_anulacion: sacrament.motivo_anulacion,
-		personas: people,
-		detalle: detail,
-		cambios: corrections,
-		solicitudes: read_request_data(db, sacrament.id),
-		historial: read_history_data(db, sacrament.id)
+		tipo: r,
+		client_id: n.client_id,
+		parroquia_id: n.parroquia_id,
+		ministro_client_id: n.ministro_client_id,
+		libro: n.libro,
+		folio: n.folio,
+		numero: n.numero,
+		fecha_emision: n.fecha_emision,
+		fecha_evento: n.fecha_evento,
+		anotaciones: n.anotaciones,
+		estado: n.estado,
+		anulado_por_usuario_id: n.anulado_por_usuario_id,
+		anulado_en: n.anulado_en,
+		motivo_anulacion: n.motivo_anulacion,
+		personas: o,
+		detalle: s,
+		cambios: c,
+		solicitudes: Re(e, n.id),
+		historial: Ue(e, n.id)
 	};
 }
-function save_downloaded_person(db, parish_id, person) {
-	const values = PERSON_COLUMNS.map((column) => person[column]);
-	const existing = db.prepare("SELECT id FROM personas WHERE client_id = ?").get(person.client_id);
-	if (existing) {
-		const assignments = PERSON_COLUMNS.map((column) => `${column} = ?`).join(", ");
-		db.prepare(`UPDATE personas SET ${assignments} WHERE id = ?`).run(...values, existing.id);
-		return existing.id;
+function vr(e, t, n) {
+	let r = le.map((e) => n[e]), i = e.prepare("SELECT id FROM personas WHERE client_id = ?").get(n.client_id);
+	if (i) {
+		let t = le.map((e) => `${e} = ?`).join(", ");
+		return e.prepare(`UPDATE personas SET ${t} WHERE id = ?`).run(...r, i.id), i.id;
 	}
-	const marks = PERSON_COLUMNS.map(() => "?").join(", ");
-	const result = db.prepare(`INSERT INTO personas (client_id, parroquia_id, ${PERSON_COLUMNS.join(", ")}) VALUES (?, ?, ${marks})`).run(person.client_id, parish_id, ...values);
-	return Number(result.lastInsertRowid);
+	let a = le.map(() => "?").join(", "), o = e.prepare(`INSERT INTO personas (client_id, parroquia_id, ${le.join(", ")}) VALUES (?, ?, ${a})`).run(n.client_id, t, ...r);
+	return Number(o.lastInsertRowid);
 }
-function local_minister_id(db, client_id) {
-	if (!client_id) return null;
-	const row = db.prepare("SELECT id FROM ministros WHERE client_id = ?").get(client_id);
-	if (!row) throw new MissingReferenceError(`Ministro desconocido: ${client_id}`);
-	return row.id;
+function yr(e, t) {
+	if (!t) return null;
+	let n = e.prepare("SELECT id FROM ministros WHERE client_id = ?").get(t);
+	if (!n) throw new dr(`Ministro desconocido: ${t}`);
+	return n.id;
 }
-function save_downloaded_record(db, record, force = false) {
-	const version = record.version ?? 1;
-	const local = db.prepare("SELECT id, version FROM sacramentos WHERE client_id = ?").get(record.client_id);
-	if (!force) {
-		if (is_in_queue(db, record.tipo, record.client_id)) return;
-		if (local && local.version === version) return;
+function br(e, t, n = !1) {
+	let r = t.version ?? 1, i = e.prepare("SELECT id, version FROM sacramentos WHERE client_id = ?").get(t.client_id);
+	if (!n && (pt(e, t.tipo, t.client_id) || i && i.version === r)) return;
+	let a = yr(e, t.ministro_client_id), o = t.personas.map((n) => vr(e, t.parroquia_id, n)), s = t.updated_at ?? (/* @__PURE__ */ new Date()).toISOString(), c = [
+		a,
+		t.libro,
+		t.folio,
+		t.numero,
+		t.fecha_emision,
+		t.fecha_evento,
+		t.anotaciones,
+		t.estado,
+		t.anulado_por_usuario_id,
+		t.anulado_en,
+		t.motivo_anulacion,
+		r,
+		s
+	], l;
+	if (i) l = i.id, fr(e, "sacramentos", i.id), e.prepare("UPDATE sacramentos SET\n				ministro_id = ?, libro = ?, folio = ?, numero = ?, fecha_emision = ?, fecha_evento = ?, anotaciones = ?,\n				estado = ?, anulado_por_usuario_id = ?, anulado_en = ?, motivo_anulacion = ?, version = ?, updated_at = ?\n			 WHERE id = ?").run(...c, i.id);
+	else {
+		let n = e.prepare("INSERT INTO sacramentos\n					(ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,\n					 estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, updated_at,\n					 client_id, tipo, parroquia_id)\n				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...c, t.client_id, t.tipo, t.parroquia_id);
+		l = Number(n.lastInsertRowid);
 	}
-	const minister_id = local_minister_id(db, record.ministro_client_id);
-	const people_ids = record.personas.map((person) => save_downloaded_person(db, record.parroquia_id, person));
-	const updated_at = record.updated_at ?? (/* @__PURE__ */ new Date()).toISOString();
-	const values = [
-		minister_id,
-		record.libro,
-		record.folio,
-		record.numero,
-		record.fecha_emision,
-		record.fecha_evento,
-		record.anotaciones,
-		record.estado,
-		record.anulado_por_usuario_id,
-		record.anulado_en,
-		record.motivo_anulacion,
-		version,
-		updated_at
-	];
-	let sacrament_id;
-	if (local) {
-		sacrament_id = local.id;
-		allow_version_write(db, "sacramentos", local.id);
-		db.prepare(`UPDATE sacramentos SET
-				ministro_id = ?, libro = ?, folio = ?, numero = ?, fecha_emision = ?, fecha_evento = ?, anotaciones = ?,
-				estado = ?, anulado_por_usuario_id = ?, anulado_en = ?, motivo_anulacion = ?, version = ?, updated_at = ?
-			 WHERE id = ?`).run(...values, local.id);
-	} else {
-		const result = db.prepare(`INSERT INTO sacramentos
-					(ministro_id, libro, folio, numero, fecha_emision, fecha_evento, anotaciones,
-					 estado, anulado_por_usuario_id, anulado_en, motivo_anulacion, version, updated_at,
-					 client_id, tipo, parroquia_id)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(...values, record.client_id, record.tipo, record.parroquia_id);
-		sacrament_id = Number(result.lastInsertRowid);
-	}
-	save_downloaded_detail(db, record, sacrament_id, people_ids);
-	save_downloaded_corrections(db, record, sacrament_id, people_ids);
-	save_downloaded_requests(db, sacrament_id, record.solicitudes ?? []);
-	save_downloaded_history(db, sacrament_id, record.historial ?? []);
-	if (force) {
-		const kept_ids = JSON.stringify(record.cambios.map((correction) => correction.client_id));
-		db.prepare("DELETE FROM cambios_persona WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(sacrament_id, kept_ids);
-		discard_unsent_requests(db, sacrament_id, record.solicitudes ?? []);
-		discard_unsent_history(db, sacrament_id, record.historial ?? []);
-		remove_from_queue(db, record.tipo, record.client_id);
+	if (xr(e, t, l, o), Sr(e, t, l, o), ze(e, l, t.solicitudes ?? []), We(e, l, t.historial ?? []), n) {
+		let n = JSON.stringify(t.cambios.map((e) => e.client_id));
+		e.prepare("DELETE FROM cambios_persona WHERE sacramento_id = ? AND client_id NOT IN (SELECT value FROM json_each(?))").run(l, n), Be(e, l, t.solicitudes ?? []), Ge(e, l, t.historial ?? []), mt(e, t.tipo, t.client_id);
 	}
 }
-function save_downloaded_detail(db, record, sacrament_id, people_ids) {
-	const detail = record.detalle;
-	if (record.tipo === "matrimonio") {
-		db.prepare(`INSERT INTO matrimonios
-				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,
-				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			 ON CONFLICT (sacramento_id) DO UPDATE SET
-				conyuge_1_id = excluded.conyuge_1_id,
-				conyuge_2_id = excluded.conyuge_2_id,
-				lugar = excluded.lugar,
-				testigo_1 = excluded.testigo_1,
-				testigo_2 = excluded.testigo_2,
-				testigo_3 = excluded.testigo_3,
-				testigo_4 = excluded.testigo_4,
-				conyuge_1_bautismo_parroquia = excluded.conyuge_1_bautismo_parroquia,
-				conyuge_1_bautismo_fecha = excluded.conyuge_1_bautismo_fecha,
-				conyuge_2_bautismo_parroquia = excluded.conyuge_2_bautismo_parroquia,
-				conyuge_2_bautismo_fecha = excluded.conyuge_2_bautismo_fecha`).run(sacrament_id, people_ids[0], people_ids[1], detail.lugar ?? null, detail.testigo_1 ?? null, detail.testigo_2 ?? null, detail.testigo_3 ?? null, detail.testigo_4 ?? null, detail.conyuge_1_bautismo_parroquia ?? null, detail.conyuge_1_bautismo_fecha ?? null, detail.conyuge_2_bautismo_parroquia ?? null, detail.conyuge_2_bautismo_fecha ?? null);
+function xr(e, t, n, r) {
+	let i = t.detalle;
+	if (t.tipo === "matrimonio") {
+		e.prepare("INSERT INTO matrimonios\n				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,\n				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n			 ON CONFLICT (sacramento_id) DO UPDATE SET\n				conyuge_1_id = excluded.conyuge_1_id,\n				conyuge_2_id = excluded.conyuge_2_id,\n				lugar = excluded.lugar,\n				testigo_1 = excluded.testigo_1,\n				testigo_2 = excluded.testigo_2,\n				testigo_3 = excluded.testigo_3,\n				testigo_4 = excluded.testigo_4,\n				conyuge_1_bautismo_parroquia = excluded.conyuge_1_bautismo_parroquia,\n				conyuge_1_bautismo_fecha = excluded.conyuge_1_bautismo_fecha,\n				conyuge_2_bautismo_parroquia = excluded.conyuge_2_bautismo_parroquia,\n				conyuge_2_bautismo_fecha = excluded.conyuge_2_bautismo_fecha").run(n, r[0], r[1], i.lugar ?? null, i.testigo_1 ?? null, i.testigo_2 ?? null, i.testigo_3 ?? null, i.testigo_4 ?? null, i.conyuge_1_bautismo_parroquia ?? null, i.conyuge_1_bautismo_fecha ?? null, i.conyuge_2_bautismo_parroquia ?? null, i.conyuge_2_bautismo_fecha ?? null);
 		return;
 	}
-	db.prepare(`INSERT INTO ${detail_table(record.tipo)} (sacramento_id, persona_id, padrino_1, padrino_2)
+	e.prepare(`INSERT INTO ${xt(t.tipo)} (sacramento_id, persona_id, padrino_1, padrino_2)
 		 VALUES (?, ?, ?, ?)
 		 ON CONFLICT (sacramento_id) DO UPDATE SET
 			persona_id = excluded.persona_id,
 			padrino_1 = excluded.padrino_1,
-			padrino_2 = excluded.padrino_2`).run(sacrament_id, people_ids[0], detail.padrino_1 ?? null, detail.padrino_2 ?? null);
+			padrino_2 = excluded.padrino_2`).run(n, r[0], i.padrino_1 ?? null, i.padrino_2 ?? null);
 }
-function save_downloaded_corrections(db, record, sacrament_id, people_ids) {
-	const local_person_ids = /* @__PURE__ */ new Map();
-	record.personas.forEach((person, i) => local_person_ids.set(person.client_id, people_ids[i]));
-	const insert = db.prepare(`INSERT INTO cambios_persona
-			(client_id, persona_id, sacramento_id, usuario_id, campo_cambio, valor_anterior, valor_nuevo, fecha_cambio,
-			 estado, revisado_por_usuario_id, revisado_en)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (client_id) DO UPDATE SET
-			estado = excluded.estado,
-			revisado_por_usuario_id = excluded.revisado_por_usuario_id,
-			revisado_en = excluded.revisado_en`);
-	for (const correction of record.cambios) insert.run(correction.client_id, local_person_ids.get(correction.persona_client_id), sacrament_id, correction.usuario_id, correction.campo_cambio, correction.valor_anterior, correction.valor_nuevo, correction.fecha_cambio, correction.estado ?? "aprobado", correction.revisado_por_usuario_id ?? null, correction.revisado_en ?? null);
+function Sr(e, t, n, r) {
+	let i = /* @__PURE__ */ new Map();
+	t.personas.forEach((e, t) => i.set(e.client_id, r[t]));
+	let a = e.prepare("INSERT INTO cambios_persona\n			(client_id, persona_id, sacramento_id, usuario_id, campo_cambio, valor_anterior, valor_nuevo, fecha_cambio,\n			 estado, revisado_por_usuario_id, revisado_en)\n		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n		 ON CONFLICT (client_id) DO UPDATE SET\n			estado = excluded.estado,\n			revisado_por_usuario_id = excluded.revisado_por_usuario_id,\n			revisado_en = excluded.revisado_en");
+	for (let e of t.cambios) a.run(e.client_id, i.get(e.persona_client_id), n, e.usuario_id, e.campo_cambio, e.valor_anterior, e.valor_nuevo, e.fecha_cambio, e.estado ?? "aprobado", e.revisado_por_usuario_id ?? null, e.revisado_en ?? null);
 }
-function username_taken_reason(username) {
-	return `El nombre de usuario "${username}" ya lo tiene otra cuenta (creada en otra PC). Póngale otro nombre de usuario a esta cuenta en Configuración > Agregar usuario > Editar: después se sube sola.`;
+function Cr(e) {
+	return `El nombre de usuario "${e}" ya lo tiene otra cuenta (creada en otra PC). Póngale otro nombre de usuario a esta cuenta en Configuración > Agregar usuario > Editar: después se sube sola.`;
 }
-/** Una cuenta local que perdió su nombre de usuario porque otra del servidor ya lo tenía. */
-function lost_username(username) {
-	return username.startsWith("~");
+function wr(e) {
+	return e.startsWith("~");
 }
-function save_downloaded_user(db, user, force = false) {
-	user = {
-		...user,
-		client_id: user.client_id ?? `servidor-${user.id}`
-	};
-	if (!force && is_in_queue(db, "usuario", user.client_id)) return;
-	const clash = db.prepare("SELECT id, client_id FROM usuarios WHERE username = ? AND id <> ? AND id < 0").get(user.username, user.id);
-	if (clash && is_in_queue(db, "usuario", clash.client_id)) db.prepare(`UPDATE sync_cola SET estado = 'rechazado', motivo = ? WHERE entidad = 'usuario' AND client_id = ?`).run(username_taken_reason(user.username), clash.client_id);
-	db.prepare(`UPDATE usuarios SET username = '~' || id WHERE username = ? AND id <> ?`).run(user.username, user.id);
-	db.prepare(`UPDATE usuarios SET client_id = '~' || id WHERE client_id = ? AND id <> ?`).run(user.client_id, user.id);
-	db.prepare(`INSERT INTO usuarios (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo, principal, updated_at)
-		 VALUES (@id, @client_id, @parroquia_id, @username, @rol, @nombre, @apellido_paterno, @apellido_materno, @activo, @principal, @updated_at)
-		 ON CONFLICT (id) DO UPDATE SET
-			client_id = @client_id, parroquia_id = @parroquia_id, username = @username, rol = @rol, nombre = @nombre,
-			apellido_paterno = @apellido_paterno, apellido_materno = @apellido_materno, activo = @activo,
-			principal = @principal, updated_at = @updated_at, password_hash_pendiente = NULL`).run({
-		id: user.id,
-		client_id: user.client_id,
-		parroquia_id: user.parroquia_id,
-		username: user.username,
-		rol: user.rol,
-		nombre: user.nombre,
-		apellido_paterno: user.apellido_paterno,
-		apellido_materno: user.apellido_materno ?? "",
-		activo: user.activo,
-		principal: user.principal ?? 0,
-		updated_at: user.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
-	});
-	allow_version_write(db, "usuarios", user.id);
-	db.prepare("UPDATE usuarios SET version = ? WHERE id = ?").run(user.version ?? 1, user.id);
-	if (user.password_hash) db.prepare(`INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)
-			 ON CONFLICT (usuario_id) DO UPDATE SET
-				verificador = excluded.verificador,
-				actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).run(user.id, user.password_hash);
-	if (force) remove_from_queue(db, "usuario", user.client_id);
+function Tr(e, t, n = !1) {
+	if (t = {
+		...t,
+		client_id: t.client_id ?? `servidor-${t.id}`
+	}, !n && pt(e, "usuario", t.client_id)) return;
+	let r = e.prepare("SELECT id, client_id FROM usuarios WHERE username = ? AND id <> ? AND id < 0").get(t.username, t.id);
+	r && pt(e, "usuario", r.client_id) && e.prepare("UPDATE sync_cola SET estado = 'rechazado', motivo = ? WHERE entidad = 'usuario' AND client_id = ?").run(Cr(t.username), r.client_id), e.prepare("UPDATE usuarios SET username = '~' || id WHERE username = ? AND id <> ?").run(t.username, t.id), e.prepare("UPDATE usuarios SET client_id = '~' || id WHERE client_id = ? AND id <> ?").run(t.client_id, t.id), e.prepare("INSERT INTO usuarios (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo, principal, updated_at)\n		 VALUES (@id, @client_id, @parroquia_id, @username, @rol, @nombre, @apellido_paterno, @apellido_materno, @activo, @principal, @updated_at)\n		 ON CONFLICT (id) DO UPDATE SET\n			client_id = @client_id, parroquia_id = @parroquia_id, username = @username, rol = @rol, nombre = @nombre,\n			apellido_paterno = @apellido_paterno, apellido_materno = @apellido_materno, activo = @activo,\n			principal = @principal, updated_at = @updated_at, password_hash_pendiente = NULL").run({
+		id: t.id,
+		client_id: t.client_id,
+		parroquia_id: t.parroquia_id,
+		username: t.username,
+		rol: t.rol,
+		nombre: t.nombre,
+		apellido_paterno: t.apellido_paterno,
+		apellido_materno: t.apellido_materno ?? "",
+		activo: t.activo,
+		principal: t.principal ?? 0,
+		updated_at: t.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
+	}), fr(e, "usuarios", t.id), e.prepare("UPDATE usuarios SET version = ? WHERE id = ?").run(t.version ?? 1, t.id), t.password_hash && e.prepare("INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)\n			 ON CONFLICT (usuario_id) DO UPDATE SET\n				verificador = excluded.verificador,\n				actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(t.id, t.password_hash), n && mt(e, "usuario", t.client_id);
 }
-function adopt_server_user_id(db, client_id, server_id) {
-	const row = db.prepare("SELECT id FROM usuarios WHERE client_id = ?").get(client_id);
-	if (!row || row.id === server_id) return null;
-	const old_id = row.id;
-	db.pragma("defer_foreign_keys = ON");
-	db.prepare("UPDATE usuarios SET id = ? WHERE id = ?").run(server_id, old_id);
-	db.prepare("UPDATE cambios_persona SET usuario_id = ? WHERE usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE cambios_persona SET revisado_por_usuario_id = ? WHERE revisado_por_usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE sacramentos SET anulado_por_usuario_id = ? WHERE anulado_por_usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE solicitudes_cambio SET usuario_id = ? WHERE usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE solicitudes_cambio SET revisado_por_usuario_id = ? WHERE revisado_por_usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE historial_partidas SET usuario_id = ? WHERE usuario_id = ?").run(server_id, old_id);
-	db.prepare("UPDATE credenciales_locales SET usuario_id = ? WHERE usuario_id = ?").run(server_id, old_id);
-	return old_id;
+function Er(e, t, n) {
+	let r = e.prepare("SELECT id FROM usuarios WHERE client_id = ?").get(t);
+	if (!r || r.id === n) return null;
+	let i = r.id;
+	return e.pragma("defer_foreign_keys = ON"), e.prepare("UPDATE usuarios SET id = ? WHERE id = ?").run(n, i), e.prepare("UPDATE cambios_persona SET usuario_id = ? WHERE usuario_id = ?").run(n, i), e.prepare("UPDATE cambios_persona SET revisado_por_usuario_id = ? WHERE revisado_por_usuario_id = ?").run(n, i), e.prepare("UPDATE sacramentos SET anulado_por_usuario_id = ? WHERE anulado_por_usuario_id = ?").run(n, i), e.prepare("UPDATE solicitudes_cambio SET usuario_id = ? WHERE usuario_id = ?").run(n, i), e.prepare("UPDATE solicitudes_cambio SET revisado_por_usuario_id = ? WHERE revisado_por_usuario_id = ?").run(n, i), e.prepare("UPDATE historial_partidas SET usuario_id = ? WHERE usuario_id = ?").run(n, i), e.prepare("UPDATE credenciales_locales SET usuario_id = ? WHERE usuario_id = ?").run(n, i), i;
 }
-var MINISTER_FIELDS = [
+var Dr = [
 	"titulo",
 	"nombre",
 	"apellido_paterno",
 	"apellido_materno",
 	"activo"
 ];
-function save_downloaded_minister(db, minister, force = false) {
-	const version = minister.version ?? 1;
-	const updated_at = minister.updated_at ?? (/* @__PURE__ */ new Date()).toISOString();
-	const local = db.prepare("SELECT id, version, titulo, nombre, apellido_paterno, apellido_materno, activo FROM ministros WHERE client_id = ?").get(minister.client_id);
-	if (!force && is_in_queue(db, "ministro", minister.client_id)) {
-		const same_data = local !== void 0 && MINISTER_FIELDS.every((field) => (local[field] ?? null) === (minister[field] ?? null));
-		const queued = db.prepare("SELECT version_base FROM sync_cola WHERE entidad = ? AND client_id = ?").get("ministro", minister.client_id);
-		if (!same_data || queued.version_base !== null) return;
-		remove_from_queue(db, "ministro", minister.client_id);
-		set_server_version(db, "ministro", minister.client_id, version);
+function Or(e, t, n = !1) {
+	let r = t.version ?? 1, i = t.updated_at ?? (/* @__PURE__ */ new Date()).toISOString(), a = e.prepare("SELECT id, version, titulo, nombre, apellido_paterno, apellido_materno, activo FROM ministros WHERE client_id = ?").get(t.client_id);
+	if (!n && pt(e, "ministro", t.client_id)) {
+		let n = a !== void 0 && Dr.every((e) => (a[e] ?? null) === (t[e] ?? null)), i = e.prepare("SELECT version_base FROM sync_cola WHERE entidad = ? AND client_id = ?").get("ministro", t.client_id);
+		if (!n || i.version_base !== null) return;
+		mt(e, "ministro", t.client_id), mr(e, "ministro", t.client_id, r);
 		return;
 	}
-	if (!local) {
-		db.prepare(`INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo, version, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(minister.client_id, minister.parroquia_id, minister.titulo ?? null, minister.nombre, minister.apellido_paterno, minister.apellido_materno, minister.activo, version, updated_at);
+	if (!a) {
+		e.prepare("INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo, version, updated_at)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(t.client_id, t.parroquia_id, t.titulo ?? null, t.nombre, t.apellido_paterno, t.apellido_materno, t.activo, r, i);
 		return;
 	}
-	if (force || local.version !== version) {
-		allow_version_write(db, "ministros", local.id);
-		db.prepare(`UPDATE ministros SET titulo = ?, nombre = ?, apellido_paterno = ?, apellido_materno = ?, activo = ?, version = ?, updated_at = ?
-			 WHERE id = ?`).run(minister.titulo ?? null, minister.nombre, minister.apellido_paterno, minister.apellido_materno, minister.activo, version, updated_at, local.id);
-	}
-	if (force) remove_from_queue(db, "ministro", minister.client_id);
+	(n || a.version !== r) && (fr(e, "ministros", a.id), e.prepare("UPDATE ministros SET titulo = ?, nombre = ?, apellido_paterno = ?, apellido_materno = ?, activo = ?, version = ?, updated_at = ?\n			 WHERE id = ?").run(t.titulo ?? null, t.nombre, t.apellido_paterno, t.apellido_materno, t.activo, r, i, a.id)), n && mt(e, "ministro", t.client_id);
 }
 //#endregion
 //#region electron/main/sync/conflicts.ts
-var EMPTY = "(vacío)";
-var DATE_FIELDS = [
+var kr = "(vacío)", Ar = [
 	"fecha_emision",
 	"fecha_evento",
 	"fecha_nacimiento",
 	"conyuge_1_bautismo_fecha",
 	"conyuge_2_bautismo_fecha"
 ];
-function as_text(field, value) {
-	if (value === null || value === void 0 || value === "") return EMPTY;
-	if (DATE_FIELDS.includes(field)) return short_date(String(value)) || String(value);
-	return String(value);
+function G(e, t) {
+	return t == null || t === "" ? kr : Ar.includes(e) && ut(String(t)) || String(t);
 }
-/** Agrega la fila si el dato es distinto en las dos versiones. */
-function compare$1(differences, label, server, local) {
-	if (server !== local) differences.push({
-		dato: label,
-		servidor: server,
-		local
+function jr(e, t, n, r) {
+	n !== r && e.push({
+		dato: t,
+		servidor: n,
+		local: r
 	});
 }
-function minister_name$1(db, client_id) {
-	if (!client_id) return EMPTY;
-	const row = db.prepare("SELECT titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE client_id = ?").get(client_id);
-	if (!row) return "(un celebrante que no está en esta PC)";
-	return [row.titulo, full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno)].filter(Boolean).join(" ");
+function Mr(e, t) {
+	if (!t) return kr;
+	let n = e.prepare("SELECT titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE client_id = ?").get(t);
+	return n ? [n.titulo, V(n.nombre, n.apellido_paterno, n.apellido_materno)].filter(Boolean).join(" ") : "(un celebrante que no está en esta PC)";
 }
-function user_name$1(db, user_id) {
-	const row = db.prepare("SELECT nombre, apellido_paterno, apellido_materno, username FROM usuarios WHERE id = ?").get(user_id);
-	if (!row) return null;
-	return `${full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno)} (${row.username})`;
+function Nr(e, t) {
+	let n = e.prepare("SELECT nombre, apellido_paterno, apellido_materno, username FROM usuarios WHERE id = ?").get(t);
+	return n ? `${V(n.nombre, n.apellido_paterno, n.apellido_materno)} (${n.username})` : null;
 }
-function record_differences(db, server, local) {
-	const differences = [];
-	for (const field of [
+function Pr(e, t, n) {
+	let r = [];
+	for (let e of [
 		"libro",
 		"folio",
 		"numero",
 		"fecha_emision",
 		"fecha_evento"
-	]) compare$1(differences, field_label("sacramento", field), as_text(field, server[field]), as_text(field, local[field]));
-	compare$1(differences, "Celebrante", minister_name$1(db, server.ministro_client_id), minister_name$1(db, local.ministro_client_id));
-	person_parts(server.tipo).forEach((part, index) => {
-		const server_person = server.personas[index] ?? {};
-		const local_person = local.personas[index] ?? {};
-		for (const field of PERSON_FIELDS) compare$1(differences, field_label(part, field.campo), as_text(field.campo, server_person[field.campo]), as_text(field.campo, local_person[field.campo]));
+	]) jr(r, me("sacramento", e), G(e, t[e]), G(e, n[e]));
+	jr(r, "Celebrante", Mr(e, t.ministro_client_id), Mr(e, n.ministro_client_id)), fe(t.tipo).forEach((e, i) => {
+		let a = t.personas[i] ?? {}, o = n.personas[i] ?? {};
+		for (let t of oe) jr(r, me(e, t.campo), G(t.campo, a[t.campo]), G(t.campo, o[t.campo]));
 	});
-	for (const field of detail_fields(server.tipo)) compare$1(differences, field.label, as_text(field.campo, server.detalle[field.campo]), as_text(field.campo, local.detalle[field.campo]));
-	compare$1(differences, "Nota marginal", as_text("anotaciones", server.anotaciones), as_text("anotaciones", local.anotaciones));
-	compare$1(differences, "Estado", server.estado === "anulado" ? "Anulada" : "Vigente", local.estado === "anulado" ? "Anulada" : "Vigente");
-	compare$1(differences, "Motivo de anulación", as_text("motivo", server.motivo_anulacion), as_text("motivo", local.motivo_anulacion));
-	return differences;
+	for (let e of ue(t.tipo)) jr(r, e.label, G(e.campo, t.detalle[e.campo]), G(e.campo, n.detalle[e.campo]));
+	return jr(r, "Nota marginal", G("anotaciones", t.anotaciones), G("anotaciones", n.anotaciones)), jr(r, "Estado", t.estado === "anulado" ? "Anulada" : "Vigente", n.estado === "anulado" ? "Anulada" : "Vigente"), jr(r, "Motivo de anulación", G("motivo", t.motivo_anulacion), G("motivo", n.motivo_anulacion)), r;
 }
-var PEOPLE_FIELDS = [
+var Fr = [
 	{
 		campo: "nombre",
 		label: "Nombre"
@@ -2253,744 +1332,581 @@ var PEOPLE_FIELDS = [
 		label: "Apellido materno"
 	}
 ];
-function staff_differences(server, local, entity) {
-	const differences = [];
-	if (entity === "ministro") compare$1(differences, "Título", as_text("titulo", server.titulo), as_text("titulo", local.titulo));
-	for (const field of PEOPLE_FIELDS) compare$1(differences, field.label, as_text(field.campo, server[field.campo]), as_text(field.campo, local[field.campo]));
-	compare$1(differences, "Estado", server.activo === 1 ? "Habilitado" : "Deshabilitado", local.activo === 1 ? "Habilitado" : "Deshabilitado");
-	if (entity === "usuario" && local.password_hash) differences.push({
+function Ir(e, t, n) {
+	let r = [];
+	n === "ministro" && jr(r, "Título", G("titulo", e.titulo), G("titulo", t.titulo));
+	for (let n of Fr) jr(r, n.label, G(n.campo, e[n.campo]), G(n.campo, t[n.campo]));
+	return jr(r, "Estado", e.activo === 1 ? "Habilitado" : "Deshabilitado", t.activo === 1 ? "Habilitado" : "Deshabilitado"), n === "usuario" && t.password_hash && r.push({
 		dato: "Contraseña",
 		servidor: "La de antes",
 		local: "Cambiada en esta PC"
-	});
-	return differences;
+	}), r;
 }
-/** Quién y cuándo: el evento más nuevo del servidor que esta PC no tiene (lo hizo otra PC). */
-function last_server_change(db, server, local) {
-	const known = new Set(local.historial.map((entry) => entry.client_id));
-	const others = server.historial.filter((entry) => !known.has(entry.client_id)).sort((a, b) => a.fecha.localeCompare(b.fecha));
-	const last = others[others.length - 1];
-	if (!last) return {
+function Lr(e, t, n) {
+	let r = new Set(n.historial.map((e) => e.client_id)), i = t.historial.filter((e) => !r.has(e.client_id)).sort((e, t) => e.fecha.localeCompare(t.fecha)), a = i[i.length - 1];
+	return a ? {
+		por: Nr(e, a.usuario_id),
+		en: a.fecha
+	} : {
 		por: null,
-		en: server.updated_at ?? null
-	};
-	return {
-		por: user_name$1(db, last.usuario_id),
-		en: last.fecha
+		en: t.updated_at ?? null
 	};
 }
-function compare_versions(db, entity, client_id, server) {
-	if (entity === "ministro" || entity === "usuario") return {
-		diferencias: staff_differences(server, entity === "ministro" ? read_local_minister(db, client_id) : read_local_user(db, client_id), entity),
+function Rr(e, t, n, r) {
+	if (t === "ministro" || t === "usuario") return {
+		diferencias: Ir(r, t === "ministro" ? hr(e, n) : gr(e, n), t),
 		cambiado_por: null,
-		cambiado_en: server.updated_at ?? null,
+		cambiado_en: r.updated_at ?? null,
 		sacramento_id: null
 	};
-	const local = read_local_record(db, client_id);
-	const change = last_server_change(db, server, local);
-	const sacrament_id = db.prepare("SELECT id FROM sacramentos WHERE client_id = ?").pluck().get(client_id);
+	let i = _r(e, n), a = Lr(e, r, i), o = e.prepare("SELECT id FROM sacramentos WHERE client_id = ?").pluck().get(n);
 	return {
-		diferencias: record_differences(db, server, local),
-		cambiado_por: change.por,
-		cambiado_en: change.en,
-		sacramento_id: sacrament_id ?? null
+		diferencias: Pr(e, r, i),
+		cambiado_por: a.por,
+		cambiado_en: a.en,
+		sacramento_id: o ?? null
 	};
 }
 //#endregion
 //#region electron/shared/index.ts
-var LOCAL_REQUEST_CHANNEL = "local:request";
-var OFFLINE_TOKEN = "sin-conexion";
+var zr = "local:request", Br = "sin-conexion";
 //#endregion
 //#region shared/parish_label.ts
-function parish_label_sql(alias) {
-	return `CASE WHEN TRIM(IFNULL(${alias}.ubicacion, '')) = '' THEN ${alias}.nombre ELSE ${alias}.nombre || ' (' || TRIM(${alias}.ubicacion) || ')' END`;
+function Vr(e) {
+	return `CASE WHEN TRIM(IFNULL(${e}.ubicacion, '')) = '' THEN ${e}.nombre ELSE ${e}.nombre || ' (' || TRIM(${e}.ubicacion) || ')' END`;
 }
 //#endregion
 //#region electron/main/models/user.ts
-function read_memberships(db, user_id) {
-	return db.prepare("SELECT parroquia_id, rol, principal, origen FROM membresias WHERE usuario_id = ? ORDER BY origen DESC, parroquia_id").all(user_id);
+function Hr(e, t) {
+	return e.prepare("SELECT parroquia_id, rol, principal, origen FROM membresias WHERE usuario_id = ? ORDER BY origen DESC, parroquia_id").all(t);
 }
-function read_user_parishes(db, user_id) {
-	return db.prepare(`SELECT m.parroquia_id AS id, ${parish_label_sql("p")} AS nombre, m.rol
+function Ur(e, t) {
+	return e.prepare(`SELECT m.parroquia_id AS id, ${Vr("p")} AS nombre, m.rol
 			 FROM membresias m
 			 JOIN parroquias p ON p.id = m.parroquia_id
 			 WHERE m.usuario_id = ?
-			 ORDER BY m.origen DESC, p.nombre`).all(user_id);
+			 ORDER BY m.origen DESC, p.nombre`).all(t);
 }
-function actor_in_parish(db, user_id, role, parish_id) {
-	if (role === "admin_general") return {
-		id: user_id,
-		rol: role,
+function Wr(e, t, n, r) {
+	return n === "admin_general" ? {
+		id: t,
+		rol: n,
 		parroquia_id: null,
-		principal: db.prepare("SELECT principal FROM usuarios WHERE id = ?").get(user_id)?.principal === 1
-	};
-	return {
-		id: user_id,
-		rol: role,
-		parroquia_id: parish_id,
-		principal: read_memberships(db, user_id).find((row) => row.parroquia_id === parish_id)?.principal === 1
+		principal: e.prepare("SELECT principal FROM usuarios WHERE id = ?").get(t)?.principal === 1
+	} : {
+		id: t,
+		rol: n,
+		parroquia_id: r,
+		principal: Hr(e, t).find((e) => e.parroquia_id === r)?.principal === 1
 	};
 }
-function read_target_in_parish(db, user_id, parish_id) {
-	const account = db.prepare("SELECT id, client_id, rol, parroquia_id, principal, version, activo FROM usuarios WHERE id = ?").get(user_id);
-	if (!account) return null;
-	const base = {
-		id: account.id,
-		client_id: account.client_id,
-		version: account.version,
-		activo: account.activo
+function Gr(e, t, n) {
+	let r = e.prepare("SELECT id, client_id, rol, parroquia_id, principal, version, activo FROM usuarios WHERE id = ?").get(t);
+	if (!r) return null;
+	let i = {
+		id: r.id,
+		client_id: r.client_id,
+		version: r.version,
+		activo: r.activo
 	};
-	if (account.rol === "admin_general") return {
-		...base,
-		rol: account.rol,
+	if (r.rol === "admin_general") return {
+		...i,
+		rol: r.rol,
 		parroquia_id: null,
-		principal: account.principal === 1
+		principal: r.principal === 1
 	};
-	const memberships = read_memberships(db, user_id);
-	const seen_from = memberships.find((row) => row.parroquia_id === parish_id) ?? memberships.find((row) => row.origen === 1);
-	const others = memberships.filter((row) => row !== seen_from);
+	let a = Hr(e, t), o = a.find((e) => e.parroquia_id === n) ?? a.find((e) => e.origen === 1), s = a.filter((e) => e !== o);
 	return {
-		...base,
-		rol: seen_from?.rol ?? account.rol,
-		parroquia_id: seen_from?.parroquia_id ?? account.parroquia_id,
-		principal: seen_from?.principal === 1,
-		otras_parroquias: others.length > 0,
-		principal_en_otra: others.some((row) => row.principal === 1)
+		...i,
+		rol: o?.rol ?? r.rol,
+		parroquia_id: o?.parroquia_id ?? r.parroquia_id,
+		principal: o?.principal === 1,
+		otras_parroquias: s.length > 0,
+		principal_en_otra: s.some((e) => e.principal === 1)
 	};
 }
 //#endregion
 //#region electron/main/models/session.ts
-var session = null;
-var saved_login = null;
-function require_session() {
-	if (!session) throw new ServiceError("Sesión no válida.", 401);
-	return session;
+var K = null, Kr = null;
+function qr() {
+	if (!K) throw new R("Sesión no válida.", 401);
+	return K;
 }
-function current_session() {
-	return session;
+function Jr() {
+	return K;
 }
-function saved_credentials() {
-	return saved_login;
+function Yr() {
+	return Kr;
 }
-function start_session(new_session, username, password) {
-	session = new_session;
-	saved_login = {
-		username,
-		password
+function Xr(e, t, n) {
+	K = e, Kr = {
+		username: t,
+		password: n
 	};
 }
-function update_saved_password(password) {
-	if (saved_login) saved_login.password = password;
+function Zr(e) {
+	Kr && (Kr.password = e);
 }
-function select_working_parish(db, parish_id) {
-	const current = require_session();
-	if (current.role === "admin_general") throw new ServiceError("El administrador general no trabaja en ninguna parroquia: solo consulta.", 400);
-	const membership = read_memberships(db, current.user_id).find((row) => row.parroquia_id === parish_id);
-	if (!membership) throw new ServiceError("Esta cuenta no trabaja en esa parroquia: solo puede consultarla.", 403);
-	current.role = membership.rol;
-	current.parish_id = parish_id;
-	return current;
+function Qr(e, t) {
+	let n = qr();
+	if (n.role === "admin_general") throw new R("El administrador general no trabaja en ninguna parroquia: solo consulta.", 400);
+	let r = Hr(e, n.user_id).find((e) => e.parroquia_id === t);
+	if (!r) throw new R("Esta cuenta no trabaja en esa parroquia: solo puede consultarla.", 403);
+	return n.role = r.rol, n.parish_id = t, n;
 }
-function refresh_working_parish(db) {
-	if (!session || session.role === "admin_general") return;
-	const memberships = read_memberships(db, session.user_id);
-	const membership = memberships.find((row) => row.parroquia_id === session?.parish_id) ?? memberships.find((row) => row.origen === 1);
-	if (!membership) return;
-	session.role = membership.rol;
-	session.parish_id = membership.parroquia_id;
+function $r(e) {
+	if (!K || K.role === "admin_general") return;
+	let t = Hr(e, K.user_id), n = t.find((e) => e.parroquia_id === K?.parish_id) ?? t.find((e) => e.origen === 1);
+	n && (K.role = n.rol, K.parish_id = n.parroquia_id);
 }
-function end_session() {
-	session = null;
-	saved_login = null;
+function ei() {
+	K = null, Kr = null;
 }
-var DEVELOPMENT_SERVER = "http://localhost:8787";
-var cached = null;
-function read_config_file(file) {
-	if (!existsSync(file)) return null;
+var ti = "http://localhost:8787", ni = null;
+function ri(e) {
+	if (!u(e)) return null;
 	try {
-		const content = JSON.parse(readFileSync(file, "utf8"));
-		if (typeof content.servidor === "string" && /^https?:\/\/\S+$/.test(content.servidor.trim())) return content.servidor.trim().replace(/\/+$/, "");
-		error(`${file}: "servidor" debe ser una dirección que empiece con http:// o https://.`);
-	} catch (error$7) {
-		error(`No se pudo leer ${file}:`, error$7);
+		let t = JSON.parse(f(e, "utf8"));
+		if (typeof t.servidor == "string" && /^https?:\/\/\S+$/.test(t.servidor.trim())) return t.servidor.trim().replace(/\/+$/, "");
+		dn(`${e}: "servidor" debe ser una dirección que empiece con http:// o https://.`);
+	} catch (t) {
+		dn(`No se pudo leer ${e}:`, t);
 	}
 	return null;
 }
-function installer_folder() {
-	if (app.isPackaged) return path.join(process.resourcesPath, "instalador");
-	return path.join(app.getAppPath(), "resources", "instalador");
+function ii() {
+	return n.isPackaged ? s.join(process.resourcesPath, "instalador") : s.join(n.getAppPath(), "resources", "instalador");
 }
-function server_url() {
-	if (cached) return cached;
-	const url = process.env.PRELATURA_API_URL ?? read_config_file(path.join(app.getPath("userData"), "configuracion.json")) ?? read_config_file(path.join(installer_folder(), "configuracion.json")) ?? "https://registro-sacramental-pruebas.registro-sacramental-prelatura.workers.dev" ?? DEVELOPMENT_SERVER;
-	info(`Servidor: ${url}`);
-	cached = url;
-	return url;
+function ai() {
+	if (ni) return ni;
+	let e = process.env.PRELATURA_API_URL ?? ri(s.join(n.getPath("userData"), "configuracion.json")) ?? ri(s.join(ii(), "configuracion.json")) ?? "https://registro-sacramental.registro-sacramental-prelatura.workers.dev" ?? ti;
+	return un(`Servidor: ${e}`), ni = e, e;
 }
 //#endregion
 //#region electron/main/sync/online.ts
-var CONNECTION_ERROR = "No se pudo conectar con el servidor. Verifique su conexión.";
-var remote_request = async (path, options = {}) => {
-	const method = options.method ?? "GET";
-	const timeout_ms = options.timeoutMs ?? 3e4;
-	const headers = {};
-	if (options.body !== void 0) headers["Content-Type"] = "application/json";
-	if (options.token) headers["Authorization"] = `Bearer ${options.token}`;
-	let response;
-	let data;
+var oi = "No se pudo conectar con el servidor. Verifique su conexión.", q = async (e, t = {}) => {
+	let n = t.method ?? "GET", r = t.timeoutMs ?? 3e4, i = {};
+	t.body !== void 0 && (i["Content-Type"] = "application/json"), t.token && (i.Authorization = `Bearer ${t.token}`);
+	let a, o;
 	try {
-		response = await fetch(`${server_url()}${path}`, {
-			method,
-			headers,
-			body: options.body === void 0 ? void 0 : JSON.stringify(options.body),
-			signal: AbortSignal.timeout(timeout_ms)
-		});
-		data = await response.json().catch(() => null);
+		a = await fetch(`${ai()}${e}`, {
+			method: n,
+			headers: i,
+			body: t.body === void 0 ? void 0 : JSON.stringify(t.body),
+			signal: AbortSignal.timeout(r)
+		}), o = await a.json().catch(() => null);
 	} catch {
-		throw new ServiceError(CONNECTION_ERROR, 0);
+		throw new R(oi, 0);
 	}
-	if (!response.ok) throw new ServiceError(data?.message ? String(data.message) : "Ocurrió un error inesperado.", response.status);
-	if (data === null) throw new ServiceError(CONNECTION_ERROR, 0);
-	return data;
+	if (!a.ok) throw new R(o?.message ? String(o.message) : "Ocurrió un error inesperado.", a.status);
+	if (o === null) throw new R(oi, 0);
+	return o;
 };
-function is_connection_error(error) {
-	return error instanceof ServiceError && (error.status === 0 || error.status >= 500);
+function si(e) {
+	return e instanceof R && (e.status === 0 || e.status >= 500);
 }
-function request_login(request, username, password) {
-	return request("/api/auth/login", {
+function ci(e, t, n) {
+	return e("/api/auth/login", {
 		method: "POST",
 		body: {
-			username,
-			password
+			username: t,
+			password: n
 		},
-		timeoutMs: LOGIN_TIMEOUT_MS
+		timeoutMs: Se
 	});
 }
-function get_reference(request, token, history_since = 0) {
-	return request(history_since > 0 ? `/api/reference?historial_desde=${history_since}` : "/api/reference", { token });
+function li(e, t, n = 0) {
+	return e(n > 0 ? `/api/reference?historial_desde=${n}` : "/api/reference", { token: t });
 }
-function push_changes(request, token, changes) {
-	return request("/api/sync/push", {
+function ui(e, t, n) {
+	return e("/api/sync/push", {
 		method: "POST",
-		body: { cambios: changes },
-		token
+		body: { cambios: n },
+		token: t
 	});
 }
-function pull_page(request, token, cursor) {
-	return request(`/api/sync/pull?cursor=${encodeURIComponent(cursor)}`, { token });
+function di(e, t, n) {
+	return e(`/api/sync/pull?cursor=${encodeURIComponent(n)}`, { token: t });
 }
-function get_record(request, token, entity, client_id) {
-	return request(`/api/sync/record?${`entidad=${encodeURIComponent(entity)}&client_id=${encodeURIComponent(client_id)}`}`, { token });
+function fi(e, t, n, r) {
+	return e(`/api/sync/record?${`entidad=${encodeURIComponent(n)}&client_id=${encodeURIComponent(r)}`}`, { token: t });
 }
-function get_key_copy(request, token, device) {
-	return request(`/api/devices/${device}/key`, { token });
+function pi(e, t, n) {
+	return e(`/api/devices/${n}/key`, { token: t });
 }
-function put_key_copy(request, token, device, key) {
-	return request(`/api/devices/${device}/key`, {
+function mi(e, t, n, r) {
+	return e(`/api/devices/${n}/key`, {
 		method: "PUT",
-		body: { clave: key },
-		token
+		body: { clave: r },
+		token: t
 	});
 }
 //#endregion
 //#region electron/main/sync/sync.ts
-function save_reference_data(db, data) {
-	const save_parish = db.prepare(`INSERT INTO parroquias (id, nombre, ubicacion, activa) VALUES (@id, @nombre, @ubicacion, @activa)
-		 ON CONFLICT (id) DO UPDATE SET nombre = @nombre, ubicacion = @ubicacion, activa = @activa`);
-	const adopt_minister = db.prepare("UPDATE ministros SET client_id = ? WHERE client_id = ?");
-	const save_membership = db.prepare(`INSERT INTO usuario_parroquias (usuario_id, parroquia_id, rol, principal)
-		 SELECT @usuario_id, @parroquia_id, @rol, @principal
-		 WHERE EXISTS (SELECT 1 FROM usuarios WHERE id = @usuario_id)
-			AND EXISTS (SELECT 1 FROM parroquias WHERE id = @parroquia_id)`);
-	db.transaction(() => {
-		for (const parish of data.parroquias) save_parish.run(parish);
-		for (const minister of data.ministros) {
-			adopt_minister.run(minister.client_id, `servidor-${minister.id}`);
-			save_downloaded_minister(db, minister);
-		}
-		for (const user of data.usuarios) save_downloaded_user(db, user);
-		db.prepare("DELETE FROM usuario_parroquias").run();
-		for (const membership of data.usuario_parroquias ?? []) save_membership.run(membership);
-		db.exec("DELETE FROM credenciales_locales WHERE usuario_id IN (SELECT id FROM usuarios WHERE activo <> 1)");
-		save_downloaded_staff_history(db, data.historial_ministros_cuentas ?? []);
-		if (data.historial_cursor !== void 0) set_sync_value(db, SYNC_KEYS.staff_history_cursor, String(data.historial_cursor));
+function hi(e, t) {
+	let n = e.prepare("INSERT INTO parroquias (id, nombre, ubicacion, activa) VALUES (@id, @nombre, @ubicacion, @activa)\n		 ON CONFLICT (id) DO UPDATE SET nombre = @nombre, ubicacion = @ubicacion, activa = @activa"), r = e.prepare("UPDATE ministros SET client_id = ? WHERE client_id = ?"), i = e.prepare("INSERT INTO usuario_parroquias (usuario_id, parroquia_id, rol, principal)\n		 SELECT @usuario_id, @parroquia_id, @rol, @principal\n		 WHERE EXISTS (SELECT 1 FROM usuarios WHERE id = @usuario_id)\n			AND EXISTS (SELECT 1 FROM parroquias WHERE id = @parroquia_id)");
+	e.transaction(() => {
+		for (let e of t.parroquias) n.run(e);
+		for (let n of t.ministros) r.run(n.client_id, `servidor-${n.id}`), Or(e, n);
+		for (let n of t.usuarios) Tr(e, n);
+		e.prepare("DELETE FROM usuario_parroquias").run();
+		for (let e of t.usuario_parroquias ?? []) i.run(e);
+		e.exec("DELETE FROM credenciales_locales WHERE usuario_id IN (SELECT id FROM usuarios WHERE activo <> 1)"), ur(e, t.historial_ministros_cuentas ?? []), t.historial_cursor !== void 0 && U(e, L.staff_history_cursor, String(t.historial_cursor));
 	})();
 }
-async function refresh_reference(db, request, token) {
-	save_reference_data(db, await get_reference(request, token, Number(get_sync_value(db, SYNC_KEYS.staff_history_cursor) ?? 0)));
-	refresh_working_parish(db);
+async function gi(e, t, n) {
+	hi(e, await li(t, n, Number(ht(e, L.staff_history_cursor) ?? 0))), $r(e);
 }
-function read_local_data(db, row) {
-	if (row.entidad === "ministro") return read_local_minister(db, row.client_id);
-	if (row.entidad === "usuario") return read_local_user(db, row.client_id);
-	return read_local_record(db, row.client_id);
+function _i(e, t) {
+	return t.entidad === "ministro" ? hr(e, t.client_id) : t.entidad === "usuario" ? gr(e, t.client_id) : _r(e, t.client_id);
 }
-function adopt_user_id(db, client_id, server_id) {
-	if (!server_id) return;
-	const old_id = adopt_server_user_id(db, client_id, server_id);
-	const session = current_session();
-	if (old_id !== null && session && session.user_id === old_id) session.user_id = server_id;
+function vi(e, t, n) {
+	if (!n) return;
+	let r = Er(e, t, n), i = Jr();
+	r !== null && i && i.user_id === r && (i.user_id = n);
 }
-function save_push_result(db, row, result) {
-	db.transaction(() => {
-		if (result.estado === "conflicto" || result.estado === "rechazado") {
-			db.prepare("UPDATE sync_cola SET estado = ?, motivo = ? WHERE id = ?").run(result.estado, result.motivo, row.id);
+function yi(e, t, n) {
+	e.transaction(() => {
+		if (n.estado === "conflicto" || n.estado === "rechazado") {
+			e.prepare("UPDATE sync_cola SET estado = ?, motivo = ? WHERE id = ?").run(n.estado, n.motivo, t.id);
 			return;
 		}
-		if (row.entidad === "usuario") adopt_user_id(db, row.client_id, result.id);
-		if (db.prepare("SELECT revision FROM sync_cola WHERE id = ?").get(row.id).revision === row.revision) {
-			remove_from_queue(db, row.entidad, row.client_id);
-			set_server_version(db, row.entidad, row.client_id, result.version);
-			if (row.entidad === "usuario") db.prepare("UPDATE usuarios SET password_hash_pendiente = NULL WHERE client_id = ?").run(row.client_id);
-		} else db.prepare(`UPDATE sync_cola SET version_base = ?, estado = 'pendiente', motivo = NULL WHERE id = ?`).run(result.version, row.id);
+		t.entidad === "usuario" && vi(e, t.client_id, n.id), e.prepare("SELECT revision FROM sync_cola WHERE id = ?").get(t.id).revision === t.revision ? (mt(e, t.entidad, t.client_id), mr(e, t.entidad, t.client_id, n.version), t.entidad === "usuario" && e.prepare("UPDATE usuarios SET password_hash_pendiente = NULL WHERE client_id = ?").run(t.client_id)) : e.prepare("UPDATE sync_cola SET version_base = ?, estado = 'pendiente', motivo = NULL WHERE id = ?").run(n.version, t.id);
 	})();
 }
-var NOT_YOURS_REASONS = ["El administrador general solo consulta", "No tiene permiso para modificar"];
-function can_push(db, row) {
-	if (row.entidad === "usuario") {
-		const username = db.prepare("SELECT username FROM usuarios WHERE client_id = ?").pluck().get(row.client_id);
-		return username === void 0 || !lost_username(username);
+var bi = ["El administrador general solo consulta", "No tiene permiso para modificar"];
+function xi(e, t) {
+	if (t.entidad === "usuario") {
+		let n = e.prepare("SELECT username FROM usuarios WHERE client_id = ?").pluck().get(t.client_id);
+		return n === void 0 || !wr(n);
 	}
-	const session = current_session();
-	if (!session) return true;
-	if (session.role === "admin_general") return false;
-	const table = row.entidad === "ministro" ? "ministros" : "sacramentos";
-	const parish_id = db.prepare(`SELECT parroquia_id FROM ${table} WHERE client_id = ?`).pluck().get(row.client_id);
-	if (parish_id === void 0) return true;
-	return db.prepare("SELECT 1 FROM membresias WHERE usuario_id = ? AND parroquia_id = ?").get(session.user_id, parish_id) !== void 0;
+	let n = Jr();
+	if (!n) return !0;
+	if (n.role === "admin_general") return !1;
+	let r = t.entidad === "ministro" ? "ministros" : "sacramentos", i = e.prepare(`SELECT parroquia_id FROM ${r} WHERE client_id = ?`).pluck().get(t.client_id);
+	return i === void 0 || e.prepare("SELECT 1 FROM membresias WHERE usuario_id = ? AND parroquia_id = ?").get(n.user_id, i) !== void 0;
 }
-function waits_for_account(db, row) {
-	if (row.entidad === "usuario" || row.entidad === "ministro") return false;
-	return db.prepare(`SELECT 1 FROM sacramentos s
-			 WHERE s.client_id = ?
-			   AND (s.anulado_por_usuario_id < 0
-				OR EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = s.id AND h.usuario_id < 0)
-				OR EXISTS (SELECT 1 FROM cambios_persona c WHERE c.sacramento_id = s.id AND (c.usuario_id < 0 OR c.revisado_por_usuario_id < 0))
-				OR EXISTS (SELECT 1 FROM solicitudes_cambio r WHERE r.sacramento_id = s.id AND (r.usuario_id < 0 OR r.revisado_por_usuario_id < 0)))`).get(row.client_id) !== void 0;
+function Si(e, t) {
+	return t.entidad === "usuario" || t.entidad === "ministro" ? !1 : e.prepare("SELECT 1 FROM sacramentos s\n			 WHERE s.client_id = ?\n			   AND (s.anulado_por_usuario_id < 0\n				OR EXISTS (SELECT 1 FROM historial_partidas h WHERE h.sacramento_id = s.id AND h.usuario_id < 0)\n				OR EXISTS (SELECT 1 FROM cambios_persona c WHERE c.sacramento_id = s.id AND (c.usuario_id < 0 OR c.revisado_por_usuario_id < 0))\n				OR EXISTS (SELECT 1 FROM solicitudes_cambio r WHERE r.sacramento_id = s.id AND (r.usuario_id < 0 OR r.revisado_por_usuario_id < 0)))").get(t.client_id) !== void 0;
 }
-function keep_for_other_account(db, id) {
-	const row = db.prepare("SELECT estado, motivo FROM sync_cola WHERE id = ?").get(id);
-	if (row.estado === "rechazado" && NOT_YOURS_REASONS.some((reason) => row.motivo?.startsWith(reason))) db.prepare(`UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE id = ?`).run(id);
+function Ci(e, t) {
+	let n = e.prepare("SELECT estado, motivo FROM sync_cola WHERE id = ?").get(t);
+	n.estado === "rechazado" && bi.some((e) => n.motivo?.startsWith(e)) && e.prepare("UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE id = ?").run(t);
 }
-async function push_pending(db, request, token) {
-	const pending = db.prepare(`SELECT id, entidad, client_id FROM sync_cola WHERE estado <> 'conflicto' AND (entidad = 'usuario') = ? ORDER BY entidad = 'ministro' DESC, id`);
-	for (const only_users of [1, 0]) {
-		const ids = [];
-		for (const row of pending.all(only_users)) if (waits_for_account(db, row)) db.prepare(`UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE id = ? AND estado = 'rechazado'`).run(row.id);
-		else if (can_push(db, row)) ids.push(row.id);
-		else keep_for_other_account(db, row.id);
-		await push_rows(db, request, token, ids);
+async function wi(e, t, n) {
+	let r = e.prepare("SELECT id, entidad, client_id FROM sync_cola WHERE estado <> 'conflicto' AND (entidad = 'usuario') = ? ORDER BY entidad = 'ministro' DESC, id");
+	for (let i of [1, 0]) {
+		let a = [];
+		for (let t of r.all(i)) Si(e, t) ? e.prepare("UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE id = ? AND estado = 'rechazado'").run(t.id) : xi(e, t) ? a.push(t.id) : Ci(e, t.id);
+		await Ti(e, t, n, a);
 	}
 }
-async function push_rows(db, request, token, pending_ids) {
-	const read_row = db.prepare("SELECT * FROM sync_cola WHERE id = ?");
-	for (let start = 0; start < pending_ids.length; start += 15) {
-		const rows = [];
-		for (const id of pending_ids.slice(start, start + 15)) {
-			const row = read_row.get(id);
-			if (row && row.estado !== "conflicto") rows.push(row);
+async function Ti(e, t, n, r) {
+	let i = e.prepare("SELECT * FROM sync_cola WHERE id = ?");
+	for (let a = 0; a < r.length; a += 15) {
+		let o = [];
+		for (let e of r.slice(a, a + 15)) {
+			let t = i.get(e);
+			t && t.estado !== "conflicto" && o.push(t);
 		}
-		if (rows.length === 0) continue;
-		const response = await push_changes(request, token, rows.map((row) => {
-			return {
-				entidad: row.entidad,
-				client_id: row.client_id,
-				version_base: row.version_base,
-				cola_id: row.cola_id,
-				datos: read_local_data(db, row)
-			};
-		}));
-		for (let i = 0; i < rows.length; i++) if (response.resultados[i]) save_push_result(db, rows[i], response.resultados[i]);
+		if (o.length === 0) continue;
+		let s = await ui(t, n, o.map((t) => ({
+			entidad: t.entidad,
+			client_id: t.client_id,
+			version_base: t.version_base,
+			cola_id: t.cola_id,
+			datos: _i(e, t)
+		})));
+		for (let t = 0; t < o.length; t++) s.resultados[t] && yi(e, o[t], s.resultados[t]);
 	}
 }
-function save_page(db, page) {
-	db.transaction(() => {
-		for (const record of page.partidas) save_downloaded_record(db, record);
-		set_sync_value(db, SYNC_KEYS.cursor, String(page.cursor));
+function Ei(e, t) {
+	e.transaction(() => {
+		for (let n of t.partidas) br(e, n);
+		U(e, L.cursor, String(t.cursor));
 	})();
 }
-function is_missing_reference(error) {
-	if (error instanceof MissingReferenceError) return true;
-	return error?.code === "SQLITE_CONSTRAINT_FOREIGNKEY";
+function Di(e) {
+	return e instanceof dr || e?.code === "SQLITE_CONSTRAINT_FOREIGNKEY";
 }
-async function pull_changes(db, request, token) {
-	while (true) {
-		const page = await pull_page(request, token, get_sync_value(db, SYNC_KEYS.cursor) ?? "0");
+async function Oi(e, t, n) {
+	for (;;) {
+		let r = await di(t, n, ht(e, L.cursor) ?? "0");
 		try {
-			save_page(db, page);
-		} catch (error) {
-			if (!is_missing_reference(error)) throw error;
-			await refresh_reference(db, request, token);
-			save_page(db, page);
+			Ei(e, r);
+		} catch (i) {
+			if (!Di(i)) throw i;
+			await gi(e, t, n), Ei(e, r);
 		}
-		if (!page.hayMas) return;
+		if (!r.hayMas) return;
 	}
 }
-async function run_sync(db, request, token) {
-	await refresh_reference(db, request, token);
-	await push_pending(db, request, token);
-	await pull_changes(db, request, token);
-	set_sync_value(db, SYNC_KEYS.last_sync, (/* @__PURE__ */ new Date()).toISOString());
+async function ki(e, t, n) {
+	await gi(e, t, n), await wi(e, t, n), await Oi(e, t, n), U(e, L.last_sync, (/* @__PURE__ */ new Date()).toISOString());
 }
-async function resolve_conflict(db, request, token, entity, client_id, choice) {
-	const server_record = (await get_record(request, token, entity, client_id)).registro;
-	db.transaction(() => {
-		if (choice === "local") db.prepare(`UPDATE sync_cola SET version_base = ?, estado = 'pendiente', motivo = NULL WHERE entidad = ? AND client_id = ?`).run(server_record.version, entity, client_id);
-		else if (entity === "ministro") save_downloaded_minister(db, server_record, true);
-		else if (entity === "usuario") save_downloaded_user(db, server_record, true);
-		else save_downloaded_record(db, server_record, true);
+async function Ai(e, t, n, r, i, a) {
+	let o = (await fi(t, n, r, i)).registro;
+	e.transaction(() => {
+		a === "local" ? e.prepare("UPDATE sync_cola SET version_base = ?, estado = 'pendiente', motivo = NULL WHERE entidad = ? AND client_id = ?").run(o.version, r, i) : r === "ministro" ? Or(e, o, !0) : r === "usuario" ? Tr(e, o, !0) : br(e, o, !0);
 	})();
 }
-var TYPE_NAMES = {
+var ji = {
 	bautismo: "Bautismo",
 	confirmacion: "Confirmación",
 	matrimonio: "Matrimonio"
 };
-function describe(db, row) {
-	if (row.entidad === "ministro") {
-		const minister = db.prepare("SELECT nombre, apellido_paterno FROM ministros WHERE client_id = ?").get(row.client_id);
-		return `Ministro ${minister?.nombre ?? ""} ${minister?.apellido_paterno ?? ""}`.trim();
+function Mi(e, t) {
+	if (t.entidad === "ministro") {
+		let n = e.prepare("SELECT nombre, apellido_paterno FROM ministros WHERE client_id = ?").get(t.client_id);
+		return `Ministro ${n?.nombre ?? ""} ${n?.apellido_paterno ?? ""}`.trim();
 	}
-	if (row.entidad === "usuario") {
-		const user = db.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE client_id = ?").get(row.client_id);
-		if (!user) return "Usuario";
-		const full_name = [
-			user.nombre,
-			user.apellido_paterno,
-			user.apellido_materno
+	if (t.entidad === "usuario") {
+		let n = e.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE client_id = ?").get(t.client_id);
+		if (!n) return "Usuario";
+		let r = [
+			n.nombre,
+			n.apellido_paterno,
+			n.apellido_materno
 		].filter(Boolean).join(" ");
-		if (lost_username(user.username)) return `Cuenta de ${full_name} (necesita otro nombre de usuario)`;
-		return `Usuario ${user.username} (${full_name})`;
+		return wr(n.username) ? `Cuenta de ${r} (necesita otro nombre de usuario)` : `Usuario ${n.username} (${r})`;
 	}
-	const type_name = TYPE_NAMES[row.entidad];
-	const record = db.prepare("SELECT libro, folio, numero FROM sacramentos WHERE client_id = ?").get(row.client_id);
-	if (!record) return type_name;
-	return `${type_name}: libro ${record.libro}, folio ${record.folio}, registro ${record.numero}`;
+	let n = ji[t.entidad], r = e.prepare("SELECT libro, folio, numero FROM sacramentos WHERE client_id = ?").get(t.client_id);
+	return r ? `${n}: libro ${r.libro}, folio ${r.folio}, registro ${r.numero}` : n;
 }
-function read_queue_summary(db) {
-	const rows = db.prepare("SELECT * FROM sync_cola ORDER BY id").all();
-	const own = rows.filter((row) => row.entidad === "usuario" || waits_for_account(db, row) || can_push(db, row));
-	const count_of = (state) => own.filter((row) => row.estado === state).length;
-	const items = own.filter((row) => row.estado !== "pendiente").map((row) => ({
-		entidad: row.entidad,
-		client_id: row.client_id,
-		estado: row.estado,
-		motivo: row.motivo,
-		descripcion: describe(db, row)
+function Ni(e) {
+	let t = e.prepare("SELECT * FROM sync_cola ORDER BY id").all(), n = t.filter((t) => t.entidad === "usuario" || Si(e, t) || xi(e, t)), r = (e) => n.filter((t) => t.estado === e).length, i = n.filter((e) => e.estado !== "pendiente").map((t) => ({
+		entidad: t.entidad,
+		client_id: t.client_id,
+		estado: t.estado,
+		motivo: t.motivo,
+		descripcion: Mi(e, t)
 	}));
 	return {
-		pendientes: count_of("pendiente"),
-		conflictos: count_of("conflicto"),
-		rechazados: count_of("rechazado"),
-		de_otras_cuentas: rows.length - own.length,
-		ultima_sync: get_sync_value(db, SYNC_KEYS.last_sync),
-		aviso: get_sync_value(db, SYNC_KEYS.notice),
-		items
+		pendientes: r("pendiente"),
+		conflictos: r("conflicto"),
+		rechazados: r("rechazado"),
+		de_otras_cuentas: t.length - n.length,
+		ultima_sync: ht(e, L.last_sync),
+		aviso: ht(e, L.notice),
+		items: i
 	};
 }
 //#endregion
 //#region electron/main/sync/recovery.ts
-var REBUILT_NOTICE = "La base local se reconstruyó desde el servidor. Revise lo registrado recientemente: lo que no se había subido debe volver a digitarse desde el libro.";
-async function download_key_copy(paths, request, token) {
+var Pi = "La base local se reconstruyó desde el servidor. Revise lo registrado recientemente: lo que no se había subido debe volver a digitarse desde el libro.";
+async function Fi(e, t, n) {
 	try {
-		return (await get_key_copy(request, token, device_id(paths))).clave;
-	} catch (error) {
-		if (error instanceof ServiceError && error.status === 404) return null;
-		throw error;
+		return (await pi(t, n, Fn(e))).clave;
+	} catch (e) {
+		if (e instanceof R && e.status === 404) return null;
+		throw e;
 	}
 }
-async function rebuild(paths, keys, request, token) {
-	const temp = open_temp_database(paths, keys);
+async function Ii(e, t, n, r) {
+	let i = Hn(e, t);
 	try {
-		await refresh_reference(temp.db, request, token);
-		await pull_changes(temp.db, request, token);
-		set_sync_value(temp.db, SYNC_KEYS.last_sync, (/* @__PURE__ */ new Date()).toISOString());
-		set_sync_value(temp.db, SYNC_KEYS.notice, REBUILT_NOTICE);
-		set_sync_value(temp.db, SYNC_KEYS.key_registered, null);
+		await gi(i.db, n, r), await Oi(i.db, n, r), U(i.db, L.last_sync, (/* @__PURE__ */ new Date()).toISOString()), U(i.db, L.notice, Pi), U(i.db, L.key_registered, null);
 	} finally {
-		temp.db.close();
+		i.db.close();
 	}
 	return {
-		db: install_temp_database(paths, keys, temp.key),
-		key: temp.key
+		db: Wn(e, t, i.key),
+		key: i.key
 	};
 }
-async function recover_local_database(paths, keys, request, token) {
-	if (existsSync(paths.database)) {
-		const key_copy = await download_key_copy(paths, request, token);
-		if (key_copy) {
-			const db = open_with_key_copy(paths, keys, key_copy);
-			if (db) return {
-				db,
-				key: key_copy
+async function Li(e, t, n, r) {
+	if (u(e.database)) {
+		let i = await Fi(e, n, r);
+		if (i) {
+			let n = Vn(e, t, i);
+			if (n) return {
+				db: n,
+				key: i
 			};
 		}
 	}
-	return rebuild(paths, keys, request, token);
+	return Ii(e, t, n, r);
 }
-async function upload_key_copy(db, paths, key, request, token, parish_id) {
-	const registered = get_sync_value(db, SYNC_KEYS.key_registered);
-	if (registered && !(registered === "admin" && parish_id !== null)) return;
-	const response = await put_key_copy(request, token, device_id(paths), key);
-	set_sync_value(db, SYNC_KEYS.key_registered, response.parroquiaId === null ? "admin" : "parroquia");
+async function Ri(e, t, n, r, i, a) {
+	let o = ht(e, L.key_registered);
+	if (o && (o !== "admin" || a === null)) return;
+	let s = await mi(r, i, Fn(t), n);
+	U(e, L.key_registered, s.parroquiaId === null ? "admin" : "parroquia");
 }
 //#endregion
 //#region electron/main/sync/auto_sync.ts
-var mode = "sin-conexion";
-var last_error = null;
-var running_sync = null;
-var sync_timer = null;
-function start_auto_sync(initial_mode) {
-	if (!sync_timer) sync_timer = setInterval(() => void sync_now(), SYNC_INTERVAL_MS);
-	mode = initial_mode;
+var zi = "sin-conexion", Bi = null, Vi = null, Hi = null;
+function Ui(e) {
+	Hi ||= setInterval(() => void J(), Ce), zi = e;
 }
-function stop_auto_sync() {
-	if (sync_timer) clearInterval(sync_timer);
-	sync_timer = null;
+function Wi() {
+	Hi && clearInterval(Hi), Hi = null;
 }
-function reset_sync_status() {
-	mode = "sin-conexion";
-	last_error = null;
+function Gi() {
+	zi = "sin-conexion", Bi = null;
 }
-var ACCOUNT_NOT_UPLOADED = "Esta cuenta todavía no está en el servidor. Se subirá la próxima vez que el administrador de la parroquia sincronice con internet; hasta entonces puede trabajar sin conexión.";
-function is_waiting_upload(user_id) {
-	if (user_id < 0) return true;
+var Ki = "Esta cuenta todavía no está en el servidor. Se subirá la próxima vez que el administrador de la parroquia sincronice con internet; hasta entonces puede trabajar sin conexión.";
+function qi(e) {
+	if (e < 0) return !0;
 	try {
-		const row = get_database().prepare("SELECT password_hash_pendiente FROM usuarios WHERE id = ?").get(user_id);
-		return Boolean(row?.password_hash_pendiente);
+		return !!W().prepare("SELECT password_hash_pendiente FROM usuarios WHERE id = ?").get(e)?.password_hash_pendiente;
 	} catch {
-		return false;
+		return !1;
 	}
 }
-async function renew_token() {
-	const session = current_session();
-	const login = saved_credentials();
-	if (!session || !login) return null;
+async function Ji() {
+	let e = Jr(), t = Yr();
+	if (!e || !t) return null;
 	try {
-		const response = await request_login(remote_request, login.username, login.password);
-		session.token = response.token;
-		return response.token;
-	} catch (error) {
-		session.token = "";
-		if (is_connection_error(error)) {
-			mode = "sin-conexion";
-			return null;
-		}
-		if (is_waiting_upload(session.user_id)) {
-			mode = "error";
-			last_error = ACCOUNT_NOT_UPLOADED;
-			return null;
-		}
-		mode = "requiere-login";
-		last_error = "La contraseña cambió o la cuenta se desactivó. Inicie sesión de nuevo para sincronizar.";
-		return null;
+		let n = await ci(q, t.username, t.password);
+		return e.token = n.token, n.token;
+	} catch (t) {
+		return e.token = "", si(t) ? (zi = "sin-conexion", null) : qi(e.user_id) ? (zi = "error", Bi = Ki, null) : (zi = "requiere-login", Bi = "La contraseña cambió o la cuenta se desactivó. Inicie sesión de nuevo para sincronizar.", null);
 	}
 }
-async function with_token(action) {
-	const token = current_session()?.token || await renew_token();
-	if (!token) return;
-	try {
-		await action(token);
-	} catch (error) {
-		if (!(error instanceof ServiceError && error.status === 401)) throw error;
-		const new_token = await renew_token();
-		if (new_token) await action(new_token);
+async function Yi(e) {
+	let t = Jr()?.token || await Ji();
+	if (t) try {
+		await e(t);
+	} catch (t) {
+		if (!(t instanceof R && t.status === 401)) throw t;
+		let n = await Ji();
+		n && await e(n);
 	}
 }
-async function perform_sync() {
-	last_error = null;
+async function Xi() {
+	Bi = null;
 	try {
-		let completed = false;
-		await with_token(async (token) => {
-			const db = get_database();
-			await run_sync(db, remote_request, token);
-			completed = true;
-			const key = current_key();
-			if (key) await upload_key_copy(db, database_paths(), key, remote_request, token, current_session()?.parish_id ?? null).catch((error$5) => {
-				error("No se pudo subir la copia de la clave:", error$5);
+		let e = !1;
+		await Yi(async (t) => {
+			let n = W();
+			await ki(n, q, t), e = !0;
+			let r = rr();
+			r && await Ri(n, $n(), r, q, t, Jr()?.parish_id ?? null).catch((e) => {
+				dn("No se pudo subir la copia de la clave:", e);
 			});
-		});
-		if (completed) mode = "en-linea";
-	} catch (error$6) {
-		if (is_connection_error(error$6)) {
-			mode = "sin-conexion";
+		}), e && (zi = "en-linea");
+	} catch (e) {
+		if (si(e)) {
+			zi = "sin-conexion";
 			return;
 		}
-		error("Falló la sincronización:", error$6);
-		mode = "error";
-		last_error = error$6 instanceof ServiceError ? error$6.message : "Ocurrió un error al sincronizar.";
+		dn("Falló la sincronización:", e), zi = "error", Bi = e instanceof R ? e.message : "Ocurrió un error al sincronizar.";
 	}
 }
-function sync_now() {
-	if (!current_session()) return Promise.resolve();
-	if (!running_sync) running_sync = perform_sync().finally(() => {
-		running_sync = null;
-	});
-	return running_sync;
+function J() {
+	return Jr() ? (Vi ||= Xi().finally(() => {
+		Vi = null;
+	}), Vi) : Promise.resolve();
 }
-function wait_for_sync() {
-	return running_sync ?? Promise.resolve();
+function Zi() {
+	return Vi ?? Promise.resolve();
 }
-function get_sync_status() {
-	require_session();
-	return {
-		...read_queue_summary(get_database()),
-		modo: mode,
-		en_curso: running_sync !== null,
-		mensaje: last_error,
-		token: current_session()?.token || "sin-conexion"
+function Qi() {
+	return qr(), {
+		...Ni(W()),
+		modo: zi,
+		en_curso: Vi !== null,
+		mensaje: Bi,
+		token: Jr()?.token || "sin-conexion"
 	};
 }
-var ONLY_ADMINS = "Solo un administrador de la parroquia resuelve los conflictos. Pídale que entre en esta PC.";
-/** Resolver un conflicto decide qué datos quedan: lo hace un administrador, no un usuario. */
-function require_admin() {
-	const session = require_session();
-	if (session.role !== "admin_parroquia" && session.role !== "admin_general") throw new ServiceError(ONLY_ADMINS, 403);
+var $i = "Solo un administrador de la parroquia resuelve los conflictos. Pídale que entre en esta PC.";
+function ea() {
+	let e = qr();
+	if (e.role !== "admin_parroquia" && e.role !== "admin_general") throw new R($i, 403);
 }
-/** Las dos versiones del registro en conflicto, para decidir viéndolas. Necesita internet. */
-async function read_conflict_detail(entity, client_id) {
-	require_admin();
-	let detail = null;
-	await with_token(async (token) => {
-		const response = await get_record(remote_request, token, entity, client_id);
-		detail = compare_versions(get_database(), entity, client_id, response.registro);
-	});
-	if (!detail) throw new ServiceError("Se necesita conexión para ver las diferencias.", 0);
-	return detail;
+async function ta(e, t) {
+	ea();
+	let n = null;
+	if (await Yi(async (r) => {
+		let i = await fi(q, r, e, t);
+		n = Rr(W(), e, t, i.registro);
+	}), !n) throw new R("Se necesita conexión para ver las diferencias.", 0);
+	return n;
 }
-async function resolve_sync_conflict(entity, client_id, choice) {
-	require_admin();
-	let done = false;
-	await with_token(async (token) => {
-		await resolve_conflict(get_database(), remote_request, token, entity, client_id, choice);
-		done = true;
-	});
-	if (!done) throw new ServiceError("Se necesita conexión para resolver el conflicto.", 0);
-	await sync_now();
+async function na(e, t, n) {
+	ea();
+	let r = !1;
+	if (await Yi(async (i) => {
+		await Ai(W(), q, i, e, t, n), r = !0;
+	}), !r) throw new R("Se necesita conexión para resolver el conflicto.", 0);
+	await J();
 }
-function dismiss_sync_notice() {
-	require_session();
-	set_sync_value(get_database(), SYNC_KEYS.notice, null);
+function ra() {
+	qr(), U(W(), L.notice, null);
 }
-async function sync_before_quit(limit_ms) {
-	if (!current_session()) return;
-	if (read_queue_summary(get_database()).pendientes === 0) return;
-	const time_limit = new Promise((resolve) => setTimeout(resolve, limit_ms));
-	await Promise.race([sync_now(), time_limit]);
+async function ia(e) {
+	if (!Jr() || Ni(W()).pendientes === 0) return;
+	let t = new Promise((t) => setTimeout(t, e));
+	await Promise.race([J(), t]);
 }
 //#endregion
 //#region electron/main/utils/xlsx.ts
-var COLUMN_WIDTH = 22;
-function escape_xml(in_text) {
-	return in_text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var aa = 22;
+function oa(e) {
+	return e.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-/** 0 -> "A", 25 -> "Z", 26 -> "AA". */
-function column_name(in_index) {
-	let name = "";
-	let index = in_index + 1;
-	while (index > 0) {
-		const rest = (index - 1) % 26;
-		name = String.fromCharCode(65 + rest) + name;
-		index = Math.floor((index - 1) / 26);
+function sa(e) {
+	let t = "", n = e + 1;
+	for (; n > 0;) {
+		let e = (n - 1) % 26;
+		t = String.fromCharCode(65 + e) + t, n = Math.floor((n - 1) / 26);
 	}
-	return name;
+	return t;
 }
-function cell_xml(in_value, in_reference, in_is_title) {
-	if (in_value === null || in_value === void 0 || in_value === "") return "";
-	const style = in_is_title ? " s=\"1\"" : "";
-	if (typeof in_value === "number") return `<c r="${in_reference}"${style}><v>${in_value}</v></c>`;
-	return `<c r="${in_reference}" t="inlineStr"${style}><is><t xml:space="preserve">${escape_xml(in_value)}</t></is></c>`;
+function ca(e, t, n) {
+	if (e == null || e === "") return "";
+	let r = n ? " s=\"1\"" : "";
+	return typeof e == "number" ? `<c r="${t}"${r}><v>${e}</v></c>` : `<c r="${t}" t="inlineStr"${r}><is><t xml:space="preserve">${oa(e)}</t></is></c>`;
 }
-function sheet_xml(in_sheet) {
-	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${`<cols><col min="1" max="${Math.max(1, ...in_sheet.rows.map((row) => row.length))}" width="${COLUMN_WIDTH}" customWidth="1"/></cols>`}<sheetData>${in_sheet.rows.map((row, row_index) => {
-		const cells = row.map((value, column_index) => cell_xml(value, `${column_name(column_index)}${row_index + 1}`, row_index === 0)).join("");
-		return `<row r="${row_index + 1}">${cells}</row>`;
+function la(e) {
+	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${`<cols><col min="1" max="${Math.max(1, ...e.rows.map((e) => e.length))}" width="${aa}" customWidth="1"/></cols>`}<sheetData>${e.rows.map((e, t) => {
+		let n = e.map((e, n) => ca(e, `${sa(n)}${t + 1}`, t === 0)).join("");
+		return `<row r="${t + 1}">${n}</row>`;
 	}).join("")}</sheetData></worksheet>`;
 }
-function workbook_files(in_sheets) {
-	const files = {};
-	const xml_header = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
-	files["[Content_Types].xml"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${in_sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`;
-	files["_rels/.rels"] = xml_header + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" + "</Relationships>";
-	files["xl/workbook.xml"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${in_sheets.map((sheet, index) => `<sheet name="${escape_xml(sheet.name.slice(0, 31))}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`;
-	files["xl/_rels/workbook.xml.rels"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${in_sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}${`<Relationship Id="rId${in_sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`}</Relationships>`;
-	files["xl/styles.xml"] = xml_header + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" + "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" + "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>" + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" + "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs>" + "</styleSheet>";
-	in_sheets.forEach((sheet, index) => {
-		files[`xl/worksheets/sheet${index + 1}.xml`] = sheet_xml(sheet);
-	});
-	return files;
+function ua(e) {
+	let t = {}, n = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+	return t["[Content_Types].xml"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${e.map((e, t) => `<Override PartName="/xl/worksheets/sheet${t + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`, t["_rels/.rels"] = n + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" + "</Relationships>", t["xl/workbook.xml"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${e.map((e, t) => `<sheet name="${oa(e.name.slice(0, 31))}" sheetId="${t + 1}" r:id="rId${t + 1}"/>`).join("")}</sheets></workbook>`, t["xl/_rels/workbook.xml.rels"] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${e.map((e, t) => `<Relationship Id="rId${t + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${t + 1}.xml"/>`).join("")}${`<Relationship Id="rId${e.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`}</Relationships>`, t["xl/styles.xml"] = n + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" + "<fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" + "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>" + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>" + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" + "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/></cellXfs>" + "</styleSheet>", e.forEach((e, n) => {
+		t[`xl/worksheets/sheet${n + 1}.xml`] = la(e);
+	}), t;
 }
-var CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
-	let value = index;
-	for (let bit = 0; bit < 8; bit++) value = value & 1 ? 3988292384 ^ value >>> 1 : value >>> 1;
-	return value >>> 0;
+var da = Array.from({ length: 256 }, (e, t) => {
+	let n = t;
+	for (let e = 0; e < 8; e++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
+	return n >>> 0;
 });
-function crc32(in_data) {
-	let crc = 4294967295;
-	for (const byte of in_data) crc = CRC_TABLE[(crc ^ byte) & 255] ^ crc >>> 8;
-	return (crc ^ 4294967295) >>> 0;
+function fa(e) {
+	let t = 4294967295;
+	for (let n of e) t = da[(t ^ n) & 255] ^ t >>> 8;
+	return (t ^ 4294967295) >>> 0;
 }
-function zip(in_files) {
-	const parts = [];
-	const index = [];
-	let offset = 0;
-	for (const [name, text] of Object.entries(in_files)) {
-		const file_name = Buffer.from(name, "utf8");
-		const data = Buffer.from(text, "utf8");
-		const packed = deflateRawSync(data);
-		const crc = crc32(data);
-		const local = Buffer.alloc(30);
-		local.writeUInt32LE(67324752, 0);
-		local.writeUInt16LE(20, 4);
-		local.writeUInt16LE(2048, 6);
-		local.writeUInt16LE(8, 8);
-		local.writeUInt32LE(0, 10);
-		local.writeUInt32LE(crc, 14);
-		local.writeUInt32LE(packed.length, 18);
-		local.writeUInt32LE(data.length, 22);
-		local.writeUInt16LE(file_name.length, 26);
-		local.writeUInt16LE(0, 28);
-		const entry = Buffer.alloc(46);
-		entry.writeUInt32LE(33639248, 0);
-		entry.writeUInt16LE(20, 4);
-		entry.writeUInt16LE(20, 6);
-		entry.writeUInt16LE(2048, 8);
-		entry.writeUInt16LE(8, 10);
-		entry.writeUInt32LE(0, 12);
-		entry.writeUInt32LE(crc, 16);
-		entry.writeUInt32LE(packed.length, 20);
-		entry.writeUInt32LE(data.length, 24);
-		entry.writeUInt16LE(file_name.length, 28);
-		entry.writeUInt32LE(offset, 42);
-		parts.push(local, file_name, packed);
-		index.push(entry, file_name);
-		offset += local.length + file_name.length + packed.length;
+function pa(e) {
+	let t = [], n = [], r = 0;
+	for (let [i, a] of Object.entries(e)) {
+		let e = Buffer.from(i, "utf8"), o = Buffer.from(a, "utf8"), s = v(o), c = fa(o), l = Buffer.alloc(30);
+		l.writeUInt32LE(67324752, 0), l.writeUInt16LE(20, 4), l.writeUInt16LE(2048, 6), l.writeUInt16LE(8, 8), l.writeUInt32LE(0, 10), l.writeUInt32LE(c, 14), l.writeUInt32LE(s.length, 18), l.writeUInt32LE(o.length, 22), l.writeUInt16LE(e.length, 26), l.writeUInt16LE(0, 28);
+		let u = Buffer.alloc(46);
+		u.writeUInt32LE(33639248, 0), u.writeUInt16LE(20, 4), u.writeUInt16LE(20, 6), u.writeUInt16LE(2048, 8), u.writeUInt16LE(8, 10), u.writeUInt32LE(0, 12), u.writeUInt32LE(c, 16), u.writeUInt32LE(s.length, 20), u.writeUInt32LE(o.length, 24), u.writeUInt16LE(e.length, 28), u.writeUInt32LE(r, 42), t.push(l, e, s), n.push(u, e), r += l.length + e.length + s.length;
 	}
-	const index_size = index.reduce((total, part) => total + part.length, 0);
-	const count = Object.keys(in_files).length;
-	const end = Buffer.alloc(22);
-	end.writeUInt32LE(101010256, 0);
-	end.writeUInt16LE(count, 8);
-	end.writeUInt16LE(count, 10);
-	end.writeUInt32LE(index_size, 12);
-	end.writeUInt32LE(offset, 16);
-	return Buffer.concat([
-		...parts,
-		...index,
-		end
+	let i = n.reduce((e, t) => e + t.length, 0), a = Object.keys(e).length, o = Buffer.alloc(22);
+	return o.writeUInt32LE(101010256, 0), o.writeUInt16LE(a, 8), o.writeUInt16LE(a, 10), o.writeUInt32LE(i, 12), o.writeUInt32LE(r, 16), Buffer.concat([
+		...t,
+		...n,
+		o
 	]);
 }
-function build_xlsx(in_sheets) {
-	return zip(workbook_files(in_sheets));
+function ma(e) {
+	return pa(ua(e));
 }
 //#endregion
 //#region shared/sync.ts
-var ROLES = [
+var ha = [
 	"admin_general",
 	"admin_parroquia",
 	"usuario"
-];
-var STAFF_EVENT_LABELS = {
+], ga = {
 	ministro: {
 		creado: "Registró al ministro",
 		editado: "Editó al ministro",
@@ -3007,8 +1923,7 @@ var STAFF_EVENT_LABELS = {
 		parroquia_agregada: "Agregó la cuenta a la parroquia",
 		parroquia_quitada: "Quitó la cuenta de la parroquia"
 	}
-};
-var HISTORY_EVENT_LABELS = {
+}, _a = {
 	registrada: "Registró la partida",
 	importada: "Importó la partida",
 	editada: "Editó la partida",
@@ -3019,55 +1934,51 @@ var HISTORY_EVENT_LABELS = {
 	cambio_descartado: "Descartó el cambio",
 	anulada: "Anuló la partida",
 	rehabilitada: "Rehabilitó la partida"
-};
-//#endregion
-//#region electron/main/controllers/excel_export.ts
-var SACRAMENT_NAMES$1 = {
+}, va = {
 	bautismo: "Bautismo",
 	confirmacion: "Confirmación",
 	matrimonio: "Matrimonio"
 };
-function local_date(in_iso) {
-	return in_iso ? new Date(in_iso).toLocaleDateString("es-PE", {
+function ya(e) {
+	return e ? new Date(e).toLocaleDateString("es-PE", {
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric"
 	}) : "";
 }
-function local_date_time(in_iso) {
-	return new Date(in_iso).toLocaleString("es-PE", {
+function ba(e) {
+	return new Date(e).toLocaleString("es-PE", {
 		dateStyle: "short",
 		timeStyle: "short"
 	});
 }
-function minister_name(in_minister) {
-	if (!in_minister) return "";
+function xa(e) {
+	return e ? [
+		e.titulo,
+		e.nombre,
+		e.apellido_paterno,
+		e.apellido_materno
+	].filter(Boolean).join(" ") : "";
+}
+function Sa(e) {
+	return V(e.nombres, e.apellido_paterno, e.apellido_materno);
+}
+function Ca(e) {
+	return ut(e.fecha_nacimiento) || (e.fecha_aproximada ?? "");
+}
+function wa(e) {
 	return [
-		in_minister.titulo,
-		in_minister.nombre,
-		in_minister.apellido_paterno,
-		in_minister.apellido_materno
-	].filter(Boolean).join(" ");
-}
-function person_name(in_person) {
-	return full_name$1(in_person.nombres, in_person.apellido_paterno, in_person.apellido_materno);
-}
-function birth(in_person) {
-	return short_date(in_person.fecha_nacimiento) || (in_person.fecha_aproximada ?? "");
-}
-function person_cells(in_person) {
-	return [
-		in_person.dni,
-		in_person.nombres,
-		in_person.apellido_paterno,
-		in_person.apellido_materno,
-		birth(in_person),
-		in_person.lugar_nacimiento,
-		in_person.padre,
-		in_person.madre
+		e.dni,
+		e.nombres,
+		e.apellido_paterno,
+		e.apellido_materno,
+		Ca(e),
+		e.lugar_nacimiento,
+		e.padre,
+		e.madre
 	];
 }
-function person_titles(in_who) {
+function Ta(e) {
 	return [
 		"DNI",
 		"Nombres",
@@ -3077,68 +1988,65 @@ function person_titles(in_who) {
 		"Lugar de nacimiento",
 		"Padre",
 		"Madre"
-	].map((title) => `${title}${in_who}`);
+	].map((t) => `${t}${e}`);
 }
-var START_TITLES = [
+var Ea = [
 	"Libro",
 	"Folio",
 	"Número"
-];
-var END_TITLES = [
+], Da = [
 	"Celebrante",
 	"Anotación marginal",
 	"Estado",
 	"Fecha de registro"
 ];
-function start_cells(in_record) {
-	const sacrament = in_record.sacramento;
+function Oa(e) {
+	let t = e.sacramento;
 	return [
-		sacrament.libro,
-		sacrament.folio,
-		sacrament.numero
+		t.libro,
+		t.folio,
+		t.numero
 	];
 }
-function end_cells(in_record) {
-	const sacrament = in_record.sacramento;
+function ka(e) {
+	let t = e.sacramento;
 	return [
-		minister_name(sacrament.ministro),
-		sacrament.anotaciones,
-		sacrament.estado === "anulado" ? "Anulada" : "Vigente",
-		local_date(sacrament.created_at)
+		xa(t.ministro),
+		t.anotaciones,
+		t.estado === "anulado" ? "Anulada" : "Vigente",
+		ya(t.created_at)
 	];
 }
-function baptism_sheet(in_type, in_records) {
-	const date_title = `Fecha de ${SACRAMENT_NAMES$1[in_type].toLowerCase()}`;
-	const titles = [
-		...START_TITLES,
-		...person_titles(""),
-		date_title,
+function Aa(e, t) {
+	let n = `Fecha de ${va[e].toLowerCase()}`, r = [
+		...Ea,
+		...Ta(""),
+		n,
 		"Padrino",
 		"Madrina",
-		...END_TITLES
-	];
-	const rows = in_records.map((record) => [
-		...start_cells(record),
-		...person_cells(record.persona),
-		short_date(record.sacramento.fecha_evento),
-		record.padrino_1,
-		record.padrino_2,
-		...end_cells(record)
+		...Da
+	], i = t.map((e) => [
+		...Oa(e),
+		...wa(e.persona),
+		ut(e.sacramento.fecha_evento),
+		e.padrino_1,
+		e.padrino_2,
+		...ka(e)
 	]);
 	return {
-		name: in_type === "bautismo" ? "Bautismos" : "Confirmaciones",
-		rows: [titles, ...rows]
+		name: e === "bautismo" ? "Bautismos" : "Confirmaciones",
+		rows: [r, ...i]
 	};
 }
-function marriage_sheet(in_records) {
+function ja(e) {
 	return {
 		name: "Matrimonios",
 		rows: [[
-			...START_TITLES,
-			...person_titles(" del esposo"),
+			...Ea,
+			...Ta(" del esposo"),
 			"Parroquia de bautismo del esposo",
 			"Fecha de bautismo del esposo",
-			...person_titles(" de la esposa"),
+			...Ta(" de la esposa"),
 			"Parroquia de bautismo de la esposa",
 			"Fecha de bautismo de la esposa",
 			"Fecha de matrimonio",
@@ -3147,34 +2055,34 @@ function marriage_sheet(in_records) {
 			"Testigo 2",
 			"Testigo 3",
 			"Testigo 4",
-			...END_TITLES
-		], ...in_records.map((record) => [
-			...start_cells(record),
-			...person_cells(record.conyuge_1),
-			record.conyuge_1_bautismo_parroquia,
-			short_date(record.conyuge_1_bautismo_fecha),
-			...person_cells(record.conyuge_2),
-			record.conyuge_2_bautismo_parroquia,
-			short_date(record.conyuge_2_bautismo_fecha),
-			short_date(record.sacramento.fecha_evento),
-			record.lugar,
-			record.testigo_1,
-			record.testigo_2,
-			record.testigo_3,
-			record.testigo_4,
-			...end_cells(record)
+			...Da
+		], ...e.map((e) => [
+			...Oa(e),
+			...wa(e.conyuge_1),
+			e.conyuge_1_bautismo_parroquia,
+			ut(e.conyuge_1_bautismo_fecha),
+			...wa(e.conyuge_2),
+			e.conyuge_2_bautismo_parroquia,
+			ut(e.conyuge_2_bautismo_fecha),
+			ut(e.sacramento.fecha_evento),
+			e.lugar,
+			e.testigo_1,
+			e.testigo_2,
+			e.testigo_3,
+			e.testigo_4,
+			...ka(e)
 		])]
 	};
 }
-function record_name(in_record) {
-	if (in_record.sacramento.tipo === "matrimonio") {
-		const marriage = in_record;
-		return `${person_name(marriage.conyuge_1)} y ${person_name(marriage.conyuge_2)}`;
+function Ma(e) {
+	if (e.sacramento.tipo === "matrimonio") {
+		let t = e;
+		return `${Sa(t.conyuge_1)} y ${Sa(t.conyuge_2)}`;
 	}
-	return person_name(in_record.persona);
+	return Sa(e.persona);
 }
-function history_sheet(in_db, in_records) {
-	const titles = [
+function Na(e, t) {
+	let n = [
 		"Fecha",
 		"Sacramento",
 		"Libro",
@@ -3185,723 +2093,573 @@ function history_sheet(in_db, in_records) {
 		"Usuario",
 		"Motivo",
 		"Datos cambiados"
-	];
-	const rows = [];
-	for (const record of in_records) for (const entry of read_history(in_db, record.sacramento.id)) {
-		const changes = entry.campos.map((field) => `${field_label(field.parte, field.campo)}: ${field.texto_anterior ?? "(vacío)"} → ${field.texto_nuevo ?? "(vacío)"}`);
-		rows.push({
-			fecha: entry.fecha,
+	], r = [];
+	for (let n of t) for (let t of He(e, n.sacramento.id)) {
+		let e = t.campos.map((e) => `${me(e.parte, e.campo)}: ${e.texto_anterior ?? "(vacío)"} → ${e.texto_nuevo ?? "(vacío)"}`);
+		r.push({
+			fecha: t.fecha,
 			cells: [
-				local_date_time(entry.fecha),
-				SACRAMENT_NAMES$1[record.sacramento.tipo],
-				...start_cells(record),
-				record_name(record),
-				HISTORY_EVENT_LABELS[entry.evento],
-				entry.usuario,
-				entry.motivo,
-				changes.join("\n")
+				ba(t.fecha),
+				va[n.sacramento.tipo],
+				...Oa(n),
+				Ma(n),
+				_a[t.evento],
+				t.usuario,
+				t.motivo,
+				e.join("\n")
 			]
 		});
 	}
-	rows.sort((first, second) => second.fecha.localeCompare(first.fecha));
-	return {
+	return r.sort((e, t) => t.fecha.localeCompare(e.fecha)), {
 		name: "Historial",
-		rows: [titles, ...rows.map((row) => row.cells)]
+		rows: [n, ...r.map((e) => e.cells)]
 	};
 }
-function parish_records(in_db, in_parish_id, in_type) {
-	return in_db.prepare(`SELECT id FROM sacramentos
-			 WHERE parroquia_id = ? AND tipo = ?
-			 ORDER BY CAST(libro AS INTEGER), libro, CAST(folio AS INTEGER), folio, CAST(numero AS INTEGER), numero`).pluck().all(in_parish_id, in_type).map((id) => read_record(in_db, id));
+function Pa(e, t, n) {
+	return e.prepare("SELECT id FROM sacramentos\n			 WHERE parroquia_id = ? AND tipo = ?\n			 ORDER BY CAST(libro AS INTEGER), libro, CAST(folio AS INTEGER), folio, CAST(numero AS INTEGER), numero").pluck().all(t, n).map((t) => Lt(e, t));
 }
-function parish_workbook(in_db, in_parish_id) {
-	const baptisms = parish_records(in_db, in_parish_id, "bautismo");
-	const confirmations = parish_records(in_db, in_parish_id, "confirmacion");
-	const marriages = parish_records(in_db, in_parish_id, "matrimonio");
+function Fa(e, t) {
+	let n = Pa(e, t, "bautismo"), r = Pa(e, t, "confirmacion"), i = Pa(e, t, "matrimonio");
 	return [
-		baptism_sheet("bautismo", baptisms),
-		baptism_sheet("confirmacion", confirmations),
-		marriage_sheet(marriages),
-		history_sheet(in_db, [
-			...baptisms,
-			...confirmations,
-			...marriages
+		Aa("bautismo", n),
+		Aa("confirmacion", r),
+		ja(i),
+		Na(e, [
+			...n,
+			...r,
+			...i
 		])
 	];
 }
 //#endregion
 //#region electron/main/controllers/login.ts
-async function save_credential(db, user_id, password) {
-	const verifier = await create_verifier(password);
-	db.prepare(`INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)
-		 ON CONFLICT (usuario_id) DO UPDATE SET
-			verificador = excluded.verificador,
-			actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).run(user_id, verifier);
+async function Ia(e, t, n) {
+	let r = await vn(n);
+	e.prepare("INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)\n		 ON CONFLICT (usuario_id) DO UPDATE SET\n			verificador = excluded.verificador,\n			actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(t, r);
 }
-async function verify_offline(db, username, password) {
-	const row = db.prepare(`SELECT u.id, u.rol, u.parroquia_id, u.nombre, u.apellido_paterno, u.apellido_materno, u.activo,
-				c.verificador, ${parish_label_sql("p")} AS parroquia_nombre
+async function La(e, t, n) {
+	let r = e.prepare(`SELECT u.id, u.rol, u.parroquia_id, u.nombre, u.apellido_paterno, u.apellido_materno, u.activo,
+				c.verificador, ${Vr("p")} AS parroquia_nombre
 			 FROM usuarios u
 			 LEFT JOIN credenciales_locales c ON c.usuario_id = u.id
 			 LEFT JOIN parroquias p ON p.id = u.parroquia_id
-			 WHERE u.username = ?`).get(username);
-	if (!row || !row.verificador) return {
-		ok: false,
+			 WHERE u.username = ?`).get(t);
+	return !r || !r.verificador ? {
+		ok: !1,
 		reason: "sin-credencial"
-	};
-	if (row.activo !== 1) return {
-		ok: false,
+	} : r.activo !== 1 || !await wn(n, r.verificador) ? {
+		ok: !1,
 		reason: "incorrecta"
-	};
-	if (!await matches_verifier(password, row.verificador)) return {
-		ok: false,
-		reason: "incorrecta"
-	};
-	return {
-		ok: true,
+	} : {
+		ok: !0,
 		usuario: {
-			id: row.id,
-			rol: row.rol,
-			parroquia_id: row.parroquia_id,
-			parroquia_nombre: row.parroquia_nombre,
-			nombre_completo: full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno),
-			parroquias: read_user_parishes(db, row.id)
+			id: r.id,
+			rol: r.rol,
+			parroquia_id: r.parroquia_id,
+			parroquia_nombre: r.parroquia_nombre,
+			nombre_completo: V(r.nombre, r.apellido_paterno, r.apellido_materno),
+			parroquias: Ur(e, r.id)
 		}
 	};
 }
-async function login_online(response, username, password) {
-	const token = response.token;
-	const user = response.usuario;
-	if (database_needs_recovery()) {
-		const recovered = await recover_local_database(database_paths(), KEY_STORE, remote_request, token);
-		use_database(recovered.db, recovered.key);
+async function Ra(e, t, n) {
+	let r = e.token, i = e.usuario;
+	if (ir()) {
+		let e = await Li($n(), Qn, q, r);
+		ar(e.db, e.key);
 	}
-	const db = get_database();
+	let a = W();
 	try {
-		await refresh_reference(db, remote_request, token);
-	} catch (error) {
-		if (!db.prepare("SELECT 1 FROM usuarios WHERE id = ?").get(user.id)) throw error;
+		await gi(a, q, r);
+	} catch (e) {
+		if (!a.prepare("SELECT 1 FROM usuarios WHERE id = ?").get(i.id)) throw e;
 	}
-	await save_credential(db, user.id, password);
-	start_session({
-		user_id: user.id,
-		role: user.rol,
-		parish_id: user.parroquia_id,
-		token
-	}, username, password);
-	start_auto_sync("en-linea");
-	await sync_now();
-	return {
-		...response,
+	return await Ia(a, i.id, n), Xr({
+		user_id: i.id,
+		role: i.rol,
+		parish_id: i.parroquia_id,
+		token: r
+	}, t, n), Ui("en-linea"), await J(), {
+		...e,
 		usuario: {
-			...user,
-			parroquias: read_user_parishes(db, user.id)
+			...i,
+			parroquias: Ur(a, i.id)
 		}
 	};
 }
-function start_local_session(user, username, password) {
-	start_session({
-		user_id: user.id,
-		role: user.rol,
-		parish_id: user.parroquia_id,
+function za(e, t, n) {
+	return Xr({
+		user_id: e.id,
+		role: e.rol,
+		parish_id: e.parroquia_id,
 		token: ""
-	}, username, password);
-	start_auto_sync("sin-conexion");
-	sync_now();
-	return {
-		token: OFFLINE_TOKEN,
-		usuario: user
+	}, t, n), Ui("sin-conexion"), J(), {
+		token: Br,
+		usuario: e
 	};
 }
-var NOT_IN_THIS_PC = "Este usuario todavía no está en esta PC. Conéctese a internet para entrar por primera vez, o restaure un respaldo.";
-async function login(payload) {
-	const username = typeof payload?.username === "string" ? payload.username.trim() : "";
-	const password = typeof payload?.password === "string" ? payload.password : "";
-	let local = {
-		ok: false,
+var Ba = "Este usuario todavía no está en esta PC. Conéctese a internet para entrar por primera vez, o restaure un respaldo.";
+async function Va(e) {
+	let t = typeof e?.username == "string" ? e.username.trim() : "", n = typeof e?.password == "string" ? e.password : "", r = {
+		ok: !1,
 		reason: "sin-credencial"
 	};
-	if (!database_needs_recovery()) {
-		local = await verify_offline(get_database(), username, password);
-		if (local.ok) return start_local_session(local.usuario, username, password);
-	}
-	let response;
+	if (!ir() && (r = await La(W(), t, n), r.ok)) return za(r.usuario, t, n);
+	let i;
 	try {
-		response = await request_login(remote_request, username, password);
-	} catch (error) {
-		if (!is_connection_error(error)) throw error;
-		if (database_needs_recovery()) throw new ServiceError("La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.", 503);
-		if (local.reason === "sin-credencial") throw new ServiceError(NOT_IN_THIS_PC, 401);
-		throw new ServiceError("Usuario o contraseña incorrectos.", 401);
+		i = await ci(q, t, n);
+	} catch (e) {
+		throw si(e) ? ir() ? new R("La base local no se puede abrir. Conéctese a internet e inicie sesión para recuperarla.", 503) : r.reason === "sin-credencial" ? new R(Ba, 401) : new R("Usuario o contraseña incorrectos.", 401) : e;
 	}
-	return login_online(response, username, password);
+	return Ra(i, t, n);
 }
-function logout() {
-	stop_auto_sync();
-	end_session();
-	reset_sync_status();
+function Ha() {
+	Wi(), ei(), Gi();
 }
-function select_parish(db, parish_id) {
-	if (!Number.isInteger(parish_id)) throw new ServiceError("Parroquia no válida.", 400);
-	const session = select_working_parish(db, parish_id);
+function Ua(e, t) {
+	if (!Number.isInteger(t)) throw new R("Parroquia no válida.", 400);
+	let n = Qr(e, t);
 	return {
-		rol: session.role,
-		parroquia_id: session.parish_id
+		rol: n.role,
+		parroquia_id: n.parish_id
 	};
 }
-var session_routes = { "auth.selectParish": (payload, { db }) => {
-	return select_parish(db, payload?.parroquia_id);
-} };
-var login_routes = {
-	"auth.login": login,
-	"auth.logout": () => {
-		logout();
-		return { success: true };
-	}
-};
-//#endregion
-//#region electron/main/controllers/package.ts
-var PACKAGE_FORMAT = "prelatura-paquete-inicial";
-var PACKAGE_FILE = "paquete-inicial.json";
-function needs_package(db) {
-	return db.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() === 0;
+var Wa = { "auth.selectParish": (e, { db: t }) => Ua(t, e?.parroquia_id) }, Ga = {
+	"auth.login": Va,
+	"auth.logout": () => (Ha(), { success: !0 })
+}, Ka = "prelatura-paquete-inicial", qa = "paquete-inicial.json";
+function Ja(e) {
+	return e.prepare("SELECT COUNT(*) FROM usuarios").pluck().get() === 0;
 }
-function build_package(db, session) {
-	if (session.role !== "admin_general") throw new ServiceError("Solo el administrador general puede generar el paquete inicial.", 403);
-	if (db.prepare("SELECT COUNT(*) FROM sync_cola").pluck().get() > 0) throw new ServiceError("Hay cambios sin subir. Sincronice con internet antes de generar el paquete inicial.", 409);
-	const users = db.prepare(`SELECT u.id, u.client_id, u.parroquia_id, u.username, u.rol, u.nombre, u.apellido_paterno, u.apellido_materno,
-				u.activo, u.principal, u.version, u.updated_at, c.verificador AS password_hash
-			 FROM usuarios u
-			 LEFT JOIN credenciales_locales c ON c.usuario_id = u.id
-			 WHERE u.id > 0
-			 ORDER BY u.id`).all();
-	const ministers = db.prepare("SELECT id, client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo, version, updated_at FROM ministros ORDER BY id").all();
-	const records = db.prepare("SELECT client_id, version, created_at, updated_at FROM sacramentos ORDER BY id").all();
+function Ya(e, t) {
+	if (t.role !== "admin_general") throw new R("Solo el administrador general puede generar el paquete inicial.", 403);
+	if (e.prepare("SELECT COUNT(*) FROM sync_cola").pluck().get() > 0) throw new R("Hay cambios sin subir. Sincronice con internet antes de generar el paquete inicial.", 409);
+	let n = e.prepare("SELECT u.id, u.client_id, u.parroquia_id, u.username, u.rol, u.nombre, u.apellido_paterno, u.apellido_materno,\n				u.activo, u.principal, u.version, u.updated_at, c.verificador AS password_hash\n			 FROM usuarios u\n			 LEFT JOIN credenciales_locales c ON c.usuario_id = u.id\n			 WHERE u.id > 0\n			 ORDER BY u.id").all(), r = e.prepare("SELECT id, client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno, activo, version, updated_at FROM ministros ORDER BY id").all(), i = e.prepare("SELECT client_id, version, created_at, updated_at FROM sacramentos ORDER BY id").all();
 	return {
-		formato: PACKAGE_FORMAT,
+		formato: Ka,
 		version: 1,
 		generado_en: (/* @__PURE__ */ new Date()).toISOString(),
-		cursor: get_sync_value(db, SYNC_KEYS.cursor),
-		parroquias: db.prepare("SELECT id, nombre, ubicacion, activa FROM parroquias ORDER BY id").all(),
-		usuarios: users,
-		usuario_parroquias: db.prepare("SELECT usuario_id, parroquia_id, rol, principal FROM usuario_parroquias WHERE usuario_id > 0 ORDER BY usuario_id, parroquia_id").all(),
-		ministros: ministers,
-		partidas: records.map((row) => ({
-			...read_local_record(db, row.client_id),
-			version: row.version,
-			created_at: row.created_at,
-			updated_at: row.updated_at
+		cursor: ht(e, L.cursor),
+		parroquias: e.prepare("SELECT id, nombre, ubicacion, activa FROM parroquias ORDER BY id").all(),
+		usuarios: n,
+		usuario_parroquias: e.prepare("SELECT usuario_id, parroquia_id, rol, principal FROM usuario_parroquias WHERE usuario_id > 0 ORDER BY usuario_id, parroquia_id").all(),
+		ministros: r,
+		partidas: i.map((t) => ({
+			..._r(e, t.client_id),
+			version: t.version,
+			created_at: t.created_at,
+			updated_at: t.updated_at
 		}))
 	};
 }
-function check_package(data) {
-	const candidate = data;
-	if (!candidate || candidate.formato !== "prelatura-paquete-inicial") throw new ServiceError("El archivo no es un paquete inicial de esta aplicación.", 400);
-	if (candidate.version !== 1) throw new ServiceError("El paquete inicial es de otra versión de la aplicación.", 400);
-	if (!Array.isArray(candidate.parroquias) || !Array.isArray(candidate.usuarios) || !Array.isArray(candidate.ministros) || !Array.isArray(candidate.partidas)) throw new ServiceError("El paquete inicial está incompleto.", 400);
-	return candidate;
+function Xa(e) {
+	let t = e;
+	if (!t || t.formato !== "prelatura-paquete-inicial") throw new R("El archivo no es un paquete inicial de esta aplicación.", 400);
+	if (t.version !== 1) throw new R("El paquete inicial es de otra versión de la aplicación.", 400);
+	if (!Array.isArray(t.parroquias) || !Array.isArray(t.usuarios) || !Array.isArray(t.ministros) || !Array.isArray(t.partidas)) throw new R("El paquete inicial está incompleto.", 400);
+	return t;
 }
-function load_package(db, data) {
-	const content = check_package(data);
-	if (!needs_package(db)) throw new ServiceError("Esta PC ya tiene usuarios: el paquete inicial solo se carga en una PC nueva.", 409);
-	db.transaction(() => {
-		save_reference_data(db, {
-			parroquias: content.parroquias,
-			ministros: content.ministros,
-			usuarios: content.usuarios,
-			usuario_parroquias: content.usuario_parroquias
+function Za(e, t) {
+	let n = Xa(t);
+	if (!Ja(e)) throw new R("Esta PC ya tiene usuarios: el paquete inicial solo se carga en una PC nueva.", 409);
+	return e.transaction(() => {
+		hi(e, {
+			parroquias: n.parroquias,
+			ministros: n.ministros,
+			usuarios: n.usuarios,
+			usuario_parroquias: n.usuario_parroquias
 		});
-		for (const record of content.partidas) save_downloaded_record(db, record);
-		if (content.cursor) set_sync_value(db, SYNC_KEYS.cursor, content.cursor);
-	})();
-	return {
-		parroquias: content.parroquias.length,
-		usuarios: content.usuarios.length,
-		partidas: content.partidas.length
+		for (let t of n.partidas) br(e, t);
+		n.cursor && U(e, L.cursor, n.cursor);
+	})(), {
+		parroquias: n.parroquias.length,
+		usuarios: n.usuarios.length,
+		partidas: n.partidas.length
 	};
 }
-function read_package_file(file_path) {
+function Qa(e) {
 	try {
-		return JSON.parse(readFileSync(file_path, "utf8"));
+		return JSON.parse(f(e, "utf8"));
 	} catch {
-		throw new ServiceError("No se pudo leer el paquete inicial.", 400);
+		throw new R("No se pudo leer el paquete inicial.", 400);
 	}
 }
-function bundled_package_path() {
-	if (app.isPackaged) return path.join(process.resourcesPath, "instalador", PACKAGE_FILE);
-	return path.join(app.getAppPath(), "resources", "instalador", PACKAGE_FILE);
+function $a() {
+	return n.isPackaged ? s.join(process.resourcesPath, "instalador", qa) : s.join(n.getAppPath(), "resources", "instalador", qa);
 }
-function load_bundled_package() {
+function eo() {
 	if (process.env.PRELATURA_SIN_PAQUETE === "1") return;
-	const file = process.env.PRELATURA_PAQUETE || bundled_package_path();
-	let db;
+	let e = process.env.PRELATURA_PAQUETE || $a(), t;
 	try {
-		db = get_database();
+		t = W();
 	} catch {
 		return;
 	}
-	if (!existsSync(file) || !needs_package(db)) return;
-	try {
-		const summary = load_package(db, read_package_file(file));
-		info(`Paquete inicial cargado: ${summary.parroquias} parroquias, ${summary.usuarios} usuarios y ${summary.partidas} partidas.`);
-	} catch (error$4) {
-		error("No se pudo cargar el paquete inicial del instalador:", error$4);
+	if (u(e) && Ja(t)) try {
+		let n = Za(t, Qa(e));
+		un(`Paquete inicial cargado: ${n.parroquias} parroquias, ${n.usuarios} usuarios y ${n.partidas} partidas.`);
+	} catch (e) {
+		dn("No se pudo cargar el paquete inicial del instalador:", e);
 	}
 }
-function parent_window() {
-	return BrowserWindow.getFocusedWindow() ?? void 0;
+function to() {
+	return t.getFocusedWindow() ?? void 0;
 }
-var package_public_routes = { "package.status": () => {
+var no = { "package.status": () => {
 	try {
-		return { necesita_paquete: needs_package(get_database()) };
+		return { necesita_paquete: Ja(W()) };
 	} catch {
-		return { necesita_paquete: false };
+		return { necesita_paquete: !1 };
 	}
-} };
-var package_routes = { "package.export": async (_payload, { db, session }) => {
-	const content = build_package(db, session);
-	const options = {
+} }, ro = { "package.export": async (e, { db: t, session: n }) => {
+	let i = Ya(t, n), a = {
 		title: "Guardar el paquete inicial",
-		defaultPath: PACKAGE_FILE,
+		defaultPath: qa,
 		filters: [{
 			name: "Paquete inicial",
 			extensions: ["json"]
 		}]
-	};
-	const window = parent_window();
-	const choice = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
-	if (choice.canceled || !choice.filePath) return { cancelado: true };
-	writeFileSync(choice.filePath, JSON.stringify(content), "utf8");
-	return {
-		cancelado: false,
-		parroquias: content.parroquias.length,
-		usuarios: content.usuarios.length,
-		partidas: content.partidas.length
-	};
-} };
-//#endregion
-//#region electron/main/controllers/backup.ts
-var BACKUP_FORMAT = "prelatura-respaldo";
-var BACKUP_EXTENSION = "respaldo";
-var LOGO_FILE = /^parroquia-\d+\.txt$/;
-var WRONG_PASSWORD = "La contraseña no es la del respaldo, o el archivo está dañado.";
-var NOT_A_BACKUP = "El archivo no es un respaldo de esta aplicación.";
-var LOG_MAX_ENTRIES = 200;
-function table_names(db) {
-	return db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).pluck().all();
+	}, o = to(), s = o ? await r.showSaveDialog(o, a) : await r.showSaveDialog(a);
+	return s.canceled || !s.filePath ? { cancelado: !0 } : (_(s.filePath, JSON.stringify(i), "utf8"), {
+		cancelado: !1,
+		parroquias: i.parroquias.length,
+		usuarios: i.usuarios.length,
+		partidas: i.partidas.length
+	});
+} }, io = "prelatura-respaldo", ao = "respaldo", oo = /^parroquia-\d+\.txt$/, so = "La contraseña no es la del respaldo, o el archivo está dañado.", co = "El archivo no es un respaldo de esta aplicación.", lo = 200;
+function uo(e) {
+	return e.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all();
 }
-function logos_folder(directory) {
-	return path.join(directory, FILE_NAMES.logos_folder);
+function fo(e) {
+	return s.join(e, Te.logos_folder);
 }
-function build_backup(db, directory) {
-	const tables = {};
-	for (const name of table_names(db)) {
-		const select = db.prepare(`SELECT * FROM "${name}"`).raw();
-		tables[name] = {
-			columnas: select.columns().map((column) => column.name),
-			filas: select.all()
+function po(e, t) {
+	let n = {};
+	for (let t of uo(e)) {
+		let r = e.prepare(`SELECT * FROM "${t}"`).raw();
+		n[t] = {
+			columnas: r.columns().map((e) => e.name),
+			filas: r.all()
 		};
 	}
-	const logos = {};
-	const folder = logos_folder(directory);
-	if (existsSync(folder)) for (const name of readdirSync(folder).filter((file) => LOGO_FILE.test(file))) logos[name] = readFileSync(path.join(folder, name), "utf8");
+	let r = {}, i = fo(t);
+	if (u(i)) for (let e of p(i).filter((e) => oo.test(e))) r[e] = f(s.join(i, e), "utf8");
 	return {
-		version_base: db.pragma("user_version", { simple: true }),
-		tablas: tables,
-		logos
+		version_base: e.pragma("user_version", { simple: !0 }),
+		tablas: n,
+		logos: r
 	};
 }
-async function encode_backup(content, password) {
-	const encrypted = await encrypt_with_password(password, gzipSync(JSON.stringify(content)));
+async function mo(e, t) {
+	let n = await En(t, b(JSON.stringify(e)));
 	return JSON.stringify({
-		formato: BACKUP_FORMAT,
+		formato: io,
 		version: 1,
 		creado_en: (/* @__PURE__ */ new Date()).toISOString(),
-		...encrypted
+		...n
 	});
 }
-async function decode_backup(text, password) {
-	let file;
+async function ho(e, t) {
+	let n;
 	try {
-		file = JSON.parse(text);
+		n = JSON.parse(e);
 	} catch {
-		throw new ServiceError(NOT_A_BACKUP, 400);
+		throw new R(co, 400);
 	}
-	if (file?.formato !== "prelatura-respaldo" || !file.sal || !file.iv || !file.etiqueta || !file.datos) throw new ServiceError(NOT_A_BACKUP, 400);
-	if (file.version !== 1) throw new ServiceError("El respaldo es de otra versión de la aplicación.", 400);
-	const data = await decrypt_with_password(password, file);
-	if (!data) throw new ServiceError(WRONG_PASSWORD, 400);
-	const content = JSON.parse(gunzipSync(data).toString("utf8"));
-	if (!Number.isInteger(content?.version_base) || content.version_base < 1 || typeof content.tablas !== "object" || typeof content.logos !== "object") throw new ServiceError(NOT_A_BACKUP, 400);
-	return content;
+	if (n?.formato !== "prelatura-respaldo" || !n.sal || !n.iv || !n.etiqueta || !n.datos) throw new R(co, 400);
+	if (n.version !== 1) throw new R("El respaldo es de otra versión de la aplicación.", 400);
+	let r = await Dn(t, n);
+	if (!r) throw new R(so, 400);
+	let i = JSON.parse(y(r).toString("utf8"));
+	if (!Number.isInteger(i?.version_base) || i.version_base < 1 || typeof i.tablas != "object" || typeof i.logos != "object") throw new R(co, 400);
+	return i;
 }
-function load_tables(db, content) {
-	const known = table_names(db);
-	for (const name of Object.keys(content.tablas)) if (!known.includes(name)) throw new ServiceError(NOT_A_BACKUP, 400);
-	const load = db.transaction(() => {
-		for (const name of known) db.prepare(`DELETE FROM "${name}"`).run();
-		for (const [name, table] of Object.entries(content.tablas)) {
-			const columns = db.pragma(`table_info("${name}")`).map((column) => column.name);
-			if (!table.columnas.every((column) => columns.includes(column))) throw new ServiceError(NOT_A_BACKUP, 400);
-			const names = table.columnas.map((column) => `"${column}"`).join(", ");
-			const marks = table.columnas.map(() => "?").join(", ");
-			const insert = db.prepare(`INSERT INTO "${name}" (${names}) VALUES (${marks})`);
-			for (const row of table.filas) insert.run(row);
+function go(e, t) {
+	let n = uo(e);
+	for (let e of Object.keys(t.tablas)) if (!n.includes(e)) throw new R(co, 400);
+	let r = e.transaction(() => {
+		for (let t of n) e.prepare(`DELETE FROM "${t}"`).run();
+		for (let [n, r] of Object.entries(t.tablas)) {
+			let t = e.pragma(`table_info("${n}")`).map((e) => e.name);
+			if (!r.columnas.every((e) => t.includes(e))) throw new R(co, 400);
+			let i = r.columnas.map((e) => `"${e}"`).join(", "), a = r.columnas.map(() => "?").join(", "), o = e.prepare(`INSERT INTO "${n}" (${i}) VALUES (${a})`);
+			for (let e of r.filas) o.run(e);
 		}
-		db.prepare("DELETE FROM sync_estado WHERE clave = ?").run(SYNC_KEYS.key_registered);
-		if (db.pragma("foreign_key_check").length > 0) throw new ServiceError("El respaldo está incompleto: hay datos que apuntan a registros que no están.", 400);
+		if (e.prepare("DELETE FROM sync_estado WHERE clave = ?").run(L.key_registered), e.pragma("foreign_key_check").length > 0) throw new R("El respaldo está incompleto: hay datos que apuntan a registros que no están.", 400);
 	});
-	db.pragma("foreign_keys = OFF");
+	e.pragma("foreign_keys = OFF");
 	try {
-		load();
+		r();
 	} finally {
-		db.pragma("foreign_keys = ON");
+		e.pragma("foreign_keys = ON");
 	}
 }
-function prepare_restore(paths, keys, content) {
-	if (content.version_base > LOCAL_MIGRATIONS.length) throw new ServiceError("El respaldo es de una versión más nueva de la aplicación. Actualícela antes de restaurarlo.", 400);
-	const temp = create_temp_database(paths, keys, LOCAL_MIGRATIONS.slice(0, content.version_base));
+function _o(e, t, n) {
+	if (n.version_base > On.length) throw new R("El respaldo es de una versión más nueva de la aplicación. Actualícela antes de restaurarlo.", 400);
+	let r = Un(e, t, On.slice(0, n.version_base));
 	try {
-		load_tables(temp.db, content);
+		go(r.db, n);
 	} finally {
-		temp.db.close();
+		r.db.close();
 	}
-	open_local_database(paths.temp_database, temp.key).close();
-	return temp.key;
+	return Mn(e.temp_database, r.key).close(), r.key;
 }
-function write_logos(directory, logos) {
-	const folder = logos_folder(directory);
-	mkdirSync(folder, { recursive: true });
-	for (const name of readdirSync(folder).filter((file) => LOGO_FILE.test(file))) rmSync(path.join(folder, name), { force: true });
-	for (const [name, text] of Object.entries(logos)) if (LOGO_FILE.test(name) && typeof text === "string") writeFileSync(path.join(folder, name), text, "utf8");
+function vo(e, t) {
+	let n = fo(e);
+	d(n, { recursive: !0 });
+	for (let e of p(n).filter((e) => oo.test(e))) h(s.join(n, e), { force: !0 });
+	for (let [e, r] of Object.entries(t)) oo.test(e) && typeof r == "string" && _(s.join(n, e), r, "utf8");
 }
-async function replace_database(content) {
-	const paths = database_paths();
-	const key = prepare_restore(paths, KEY_STORE, content);
-	logout();
-	await wait_for_sync();
-	close_database();
-	use_database(install_temp_database(paths, KEY_STORE, key), key);
-	write_logos(paths.directory, content.logos);
+async function yo(e) {
+	let t = $n(), n = _o(t, Qn, e);
+	Ha(), await Zi(), or(), ar(Wn(t, Qn, n), n), vo(t.directory, e.logos);
 }
-function log_path(directory) {
-	return path.join(directory, FILE_NAMES.backup_log);
+function bo(e) {
+	return s.join(e, Te.backup_log);
 }
-function read_backup_log(directory) {
+function xo(e) {
 	try {
-		const log = JSON.parse(readFileSync(log_path(directory), "utf8"));
-		return Array.isArray(log) ? log : [];
+		let t = JSON.parse(f(bo(e), "utf8"));
+		return Array.isArray(t) ? t : [];
 	} catch {
 		return [];
 	}
 }
-function add_backup_log(directory, entry) {
-	const log = [entry, ...read_backup_log(directory)].slice(0, LOG_MAX_ENTRIES);
-	writeFileSync(log_path(directory), JSON.stringify(log, null, 2), "utf8");
+function So(e, t) {
+	let n = [t, ...xo(e)].slice(0, lo);
+	_(bo(e), JSON.stringify(n, null, 2), "utf8");
 }
-function user_name(db, session) {
-	const user = db.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(session.user_id);
-	if (!user) return "Usuario desconocido";
-	const name = full_name$1(user.nombre, user.apellido_paterno, user.apellido_materno);
-	return name ? `${name} (${user.username})` : user.username;
+function Co(e, t) {
+	let n = e.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(t.user_id);
+	if (!n) return "Usuario desconocido";
+	let r = V(n.nombre, n.apellido_paterno, n.apellido_materno);
+	return r ? `${r} (${n.username})` : n.username;
 }
-function check_admin(session) {
-	if (session.role !== "admin_parroquia") throw new ServiceError("Solo el administrador de una parroquia puede hacer o restaurar respaldos.", 403);
+function wo(e) {
+	if (e.role !== "admin_parroquia") throw new R("Solo el administrador de una parroquia puede hacer o restaurar respaldos.", 403);
 }
-async function export_excel(db, session) {
-	const parish_id = session.parish_id;
-	const options = {
+async function To(e, t) {
+	let n = t.parish_id, i = {
 		title: "Guardar el Excel",
 		defaultPath: `partidas-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.xlsx`,
 		filters: [{
 			name: "Excel",
 			extensions: ["xlsx"]
 		}]
-	};
-	const window = parent_window();
-	const choice = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
-	if (choice.canceled || !choice.filePath) return { cancelado: true };
+	}, a = to(), o = a ? await r.showSaveDialog(a, i) : await r.showSaveDialog(i);
+	if (o.canceled || !o.filePath) return { cancelado: !0 };
 	try {
-		writeFileSync(choice.filePath, build_xlsx(parish_workbook(db, parish_id)));
+		_(o.filePath, ma(Fa(e, n)));
 	} catch {
-		throw new ServiceError(`No se pudo guardar el Excel: puede que "${path.basename(choice.filePath)}" esté abierto. Ciérrelo y vuelva a exportar.`, 409);
+		throw new R(`No se pudo guardar el Excel: puede que "${s.basename(o.filePath)}" esté abierto. Ciérrelo y vuelva a exportar.`, 409);
 	}
-	add_backup_log(database_paths().directory, {
+	return So($n().directory, {
 		fecha: (/* @__PURE__ */ new Date()).toISOString(),
-		usuario: user_name(db, session),
+		usuario: Co(e, t),
 		accion: "exporto_excel",
-		archivo: path.basename(choice.filePath)
-	});
-	return {
-		cancelado: false,
-		partidas: db.prepare("SELECT COUNT(*) FROM sacramentos WHERE parroquia_id = ?").pluck().get(parish_id),
-		archivo: path.basename(choice.filePath)
+		archivo: s.basename(o.filePath)
+	}), {
+		cancelado: !1,
+		partidas: e.prepare("SELECT COUNT(*) FROM sacramentos WHERE parroquia_id = ?").pluck().get(n),
+		archivo: s.basename(o.filePath)
 	};
 }
-function read_password(value, is_new) {
-	const password = typeof value === "string" ? value : "";
-	if (is_new && password.length < 8) throw new ServiceError(`La contraseña del respaldo debe tener al menos 8 caracteres.`, 400);
-	if (!password) throw new ServiceError("Escriba la contraseña del respaldo.", 400);
-	return password;
+function Eo(e, t) {
+	let n = typeof e == "string" ? e : "";
+	if (t && n.length < 8) throw new R("La contraseña del respaldo debe tener al menos 8 caracteres.", 400);
+	if (!n) throw new R("Escriba la contraseña del respaldo.", 400);
+	return n;
 }
-function count_rows(content, table) {
-	return content.tablas[table]?.filas.length ?? 0;
+function Do(e, t) {
+	return e.tablas[t]?.filas.length ?? 0;
 }
-function summary_of(content) {
+function Oo(e) {
 	return {
-		cancelado: false,
-		partidas: count_rows(content, "sacramentos"),
-		pendientes: count_rows(content, "sync_cola")
+		cancelado: !1,
+		partidas: Do(e, "sacramentos"),
+		pendientes: Do(e, "sync_cola")
 	};
 }
-async function restore_from_file(password_value, user) {
-	const password = read_password(password_value, false);
-	const options = {
+async function ko(e, t) {
+	let n = Eo(e, !1), i = {
 		title: "Elegir el respaldo",
 		properties: ["openFile"],
 		filters: [{
 			name: "Respaldo",
-			extensions: [BACKUP_EXTENSION]
+			extensions: [ao]
 		}]
-	};
-	const window = parent_window();
-	const choice = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-	if (choice.canceled || choice.filePaths.length === 0) return { cancelado: true };
-	let text;
+	}, a = to(), o = a ? await r.showOpenDialog(a, i) : await r.showOpenDialog(i);
+	if (o.canceled || o.filePaths.length === 0) return { cancelado: !0 };
+	let c;
 	try {
-		text = readFileSync(choice.filePaths[0], "utf8");
+		c = f(o.filePaths[0], "utf8");
 	} catch {
-		throw new ServiceError("No se pudo leer el respaldo.", 400);
+		throw new R("No se pudo leer el respaldo.", 400);
 	}
-	const content = await decode_backup(text, password);
-	await replace_database(content);
-	add_backup_log(database_paths().directory, {
+	let l = await ho(c, n);
+	return await yo(l), So($n().directory, {
 		fecha: (/* @__PURE__ */ new Date()).toISOString(),
-		usuario: user,
+		usuario: t,
 		accion: "restauro",
-		archivo: path.basename(choice.filePaths[0])
-	});
-	return summary_of(content);
+		archivo: s.basename(o.filePaths[0])
+	}), Oo(l);
 }
-function is_empty_pc() {
+function Ao() {
 	try {
-		return needs_package(get_database());
+		return Ja(W());
 	} catch {
-		return false;
+		return !1;
 	}
 }
-var backup_routes = {
-	"backup.export": async (payload, { db, session }) => {
-		check_admin(session);
-		const password = read_password(payload?.password, true);
-		const options = {
+var jo = {
+	"backup.export": async (e, { db: t, session: n }) => {
+		wo(n);
+		let i = Eo(e?.password, !0), a = {
 			title: "Guardar el respaldo",
-			defaultPath: `respaldo-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.${BACKUP_EXTENSION}`,
+			defaultPath: `respaldo-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.${ao}`,
 			filters: [{
 				name: "Respaldo",
-				extensions: [BACKUP_EXTENSION]
+				extensions: [ao]
 			}]
-		};
-		const window = parent_window();
-		const choice = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
-		if (choice.canceled || !choice.filePath) return { cancelado: true };
-		const directory = database_paths().directory;
-		const content = build_backup(db, directory);
-		writeFileSync(choice.filePath, await encode_backup(content, password), "utf8");
-		add_backup_log(directory, {
+		}, o = to(), c = o ? await r.showSaveDialog(o, a) : await r.showSaveDialog(a);
+		if (c.canceled || !c.filePath) return { cancelado: !0 };
+		let l = $n().directory, u = po(t, l);
+		return _(c.filePath, await mo(u, i), "utf8"), So(l, {
 			fecha: (/* @__PURE__ */ new Date()).toISOString(),
-			usuario: user_name(db, session),
+			usuario: Co(t, n),
 			accion: "exporto",
-			archivo: path.basename(choice.filePath)
-		});
-		return {
-			...summary_of(content),
-			archivo: path.basename(choice.filePath)
+			archivo: s.basename(c.filePath)
+		}), {
+			...Oo(u),
+			archivo: s.basename(c.filePath)
 		};
 	},
-	"backup.exportExcel": (_payload, { db, session }) => {
-		check_admin(session);
-		return export_excel(db, session);
-	},
-	"backup.restore": (payload, { db, session }) => {
-		check_admin(session);
-		return restore_from_file(payload?.password, user_name(db, session));
-	},
-	"backup.log": (_payload, { session }) => {
-		check_admin(session);
-		return { registros: read_backup_log(database_paths().directory) };
-	}
-};
-var backup_public_routes = { "backup.restoreEmpty": (payload) => {
-	if (!is_empty_pc()) throw new ServiceError("Esta PC ya tiene usuarios: entre como administrador y restaure el respaldo desde Configuración.", 409);
-	return restore_from_file(payload?.password, "Sin sesión (PC nueva)");
-} };
-//#endregion
-//#region electron/main/controllers/modifications.ts
-var SACRAMENT_NAMES = {
+	"backup.exportExcel": (e, { db: t, session: n }) => (wo(n), To(t, n)),
+	"backup.restore": (e, { db: t, session: n }) => (wo(n), ko(e?.password, Co(t, n))),
+	"backup.log": (e, { session: t }) => (wo(t), { registros: xo($n().directory) })
+}, Mo = { "backup.restoreEmpty": (e) => {
+	if (!Ao()) throw new R("Esta PC ya tiene usuarios: entre como administrador y restaure el respaldo desde Configuración.", 409);
+	return ko(e?.password, "Sin sesión (PC nueva)");
+} }, No = {
 	bautismo: "Bautismo",
 	confirmacion: "Confirmación",
 	matrimonio: "Matrimonio"
-};
-var PC_ACTIONS = {
+}, Po = {
 	exporto: "Exportó un respaldo",
 	restauro: "Restauró un respaldo",
 	exporto_excel: "Exportó el Excel"
-};
-var UNKNOWN_USER = "Usuario desconocido";
-var DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-var IMPORT_GAP_MS = 12e4;
-function check_can_see(db, session, requested_parish) {
-	if (session.role === "admin_general") {
-		if (!Number.isInteger(requested_parish)) throw new ServiceError("Elija una parroquia.", 400);
-		return requested_parish;
+}, Fo = "Usuario desconocido", Io = /^\d{4}-\d{2}-\d{2}$/, Lo = 12e4;
+function Ro(e, t, n) {
+	if (t.role === "admin_general") {
+		if (!Number.isInteger(n)) throw new R("Elija una parroquia.", 400);
+		return n;
 	}
-	const parish_id = session.parish_id;
-	if (!(parish_id !== null && session.role === "admin_parroquia" && db.prepare("SELECT 1 FROM membresias WHERE usuario_id = ? AND parroquia_id = ? AND principal = 1").get(session.user_id, parish_id) !== void 0)) throw new ServiceError("Solo el administrador principal de la parroquia ve las modificaciones.", 403);
-	return parish_id;
+	let r = t.parish_id;
+	if (r === null || t.role !== "admin_parroquia" || e.prepare("SELECT 1 FROM membresias WHERE usuario_id = ? AND parroquia_id = ? AND principal = 1").get(t.user_id, r) === void 0) throw new R("Solo el administrador principal de la parroquia ve las modificaciones.", 403);
+	return r;
 }
-function date_range(filters) {
-	let from = "0000";
-	let to = "9999";
-	if (filters.desde && DAY_PATTERN.test(filters.desde)) from = (/* @__PURE__ */ new Date(`${filters.desde}T00:00:00`)).toISOString();
-	if (filters.hasta && DAY_PATTERN.test(filters.hasta)) {
-		const next_day = /* @__PURE__ */ new Date(`${filters.hasta}T00:00:00`);
-		next_day.setDate(next_day.getDate() + 1);
-		to = next_day.toISOString();
+function zo(e) {
+	let t = "0000", n = "9999";
+	if (e.desde && Io.test(e.desde) && (t = (/* @__PURE__ */ new Date(`${e.desde}T00:00:00`)).toISOString()), e.hasta && Io.test(e.hasta)) {
+		let t = /* @__PURE__ */ new Date(`${e.hasta}T00:00:00`);
+		t.setDate(t.getDate() + 1), n = t.toISOString();
 	}
 	return {
-		from,
-		to
+		from: t,
+		to: n
 	};
 }
-function user_label(row) {
-	return full_name$1(row.nombre, row.apellido_paterno, row.apellido_materno) || row.username || UNKNOWN_USER;
+function Bo(e) {
+	return V(e.nombre, e.apellido_paterno, e.apellido_materno) || e.username || Fo;
 }
-function import_row_number(reason) {
-	const match = reason?.match(/^Fila (\d+)/);
-	return match ? Number(match[1]) : null;
+function Vo(e) {
+	let t = e?.match(/^Fila (\d+)/);
+	return t ? Number(t[1]) : null;
 }
-function record_modifications(db, parish_id, from, to) {
-	const rows = db.prepare(`SELECT h.evento, h.motivo, h.fecha, h.usuario_id, s.id AS sacramento_id, s.tipo, s.libro, s.folio, s.numero,
-				u.nombre, u.apellido_paterno, u.apellido_materno, u.username
-			 FROM historial_partidas h
-			 JOIN sacramentos s ON s.id = h.sacramento_id
-			 LEFT JOIN usuarios u ON u.id = h.usuario_id
-			 WHERE s.parroquia_id = ? AND h.fecha >= ? AND h.fecha < ?
-			 ORDER BY h.fecha, h.id`).all(parish_id, from, to);
-	const result = [];
-	let batch = null;
-	function close_batch() {
-		if (!batch) return;
-		const rows_text = batch.rows.length > 0 ? `Filas ${Math.min(...batch.rows)} a ${Math.max(...batch.rows)} del Excel` : null;
-		result.push({
-			fecha: batch.last.fecha,
-			usuario: user_label(batch.first),
+function Ho(e, t, n, r) {
+	let i = e.prepare("SELECT h.evento, h.motivo, h.fecha, h.usuario_id, s.id AS sacramento_id, s.tipo, s.libro, s.folio, s.numero,\n				u.nombre, u.apellido_paterno, u.apellido_materno, u.username\n			 FROM historial_partidas h\n			 JOIN sacramentos s ON s.id = h.sacramento_id\n			 LEFT JOIN usuarios u ON u.id = h.usuario_id\n			 WHERE s.parroquia_id = ? AND h.fecha >= ? AND h.fecha < ?\n			 ORDER BY h.fecha, h.id").all(t, n, r), a = [], o = null;
+	function s() {
+		if (!o) return;
+		let e = o.rows.length > 0 ? `Filas ${Math.min(...o.rows)} a ${Math.max(...o.rows)} del Excel` : null;
+		a.push({
+			fecha: o.last.fecha,
+			usuario: Bo(o.first),
 			tipo: "partidas",
 			accion: "Importó del sistema anterior",
-			sobre: `${batch.count} ${batch.count === 1 ? "partida" : "partidas"}`,
-			detalle: rows_text,
+			sobre: `${o.count} ${o.count === 1 ? "partida" : "partidas"}`,
+			detalle: e,
 			sacramento_id: null
-		});
-		batch = null;
+		}), o = null;
 	}
-	for (const row of rows) {
-		if (row.evento === "importada") {
-			if (!(batch !== null && batch.first.usuario_id === row.usuario_id && Date.parse(row.fecha) - Date.parse(batch.last.fecha) <= IMPORT_GAP_MS)) {
-				close_batch();
-				batch = {
-					first: row,
-					last: row,
-					count: 0,
-					rows: []
-				};
-			}
-			const current = batch;
-			current.last = row;
-			current.count += 1;
-			const number = import_row_number(row.motivo);
-			if (number !== null) current.rows.push(number);
+	for (let e of i) {
+		if (e.evento === "importada") {
+			o !== null && o.first.usuario_id === e.usuario_id && Date.parse(e.fecha) - Date.parse(o.last.fecha) <= Lo || (s(), o = {
+				first: e,
+				last: e,
+				count: 0,
+				rows: []
+			});
+			let t = o;
+			t.last = e, t.count += 1;
+			let n = Vo(e.motivo);
+			n !== null && t.rows.push(n);
 			continue;
 		}
-		close_batch();
-		result.push({
-			fecha: row.fecha,
-			usuario: user_label(row),
+		s(), a.push({
+			fecha: e.fecha,
+			usuario: Bo(e),
 			tipo: "partidas",
-			accion: HISTORY_EVENT_LABELS[row.evento] ?? row.evento,
-			sobre: `${SACRAMENT_NAMES[row.tipo]}: libro ${row.libro}, folio ${row.folio}, registro ${row.numero}`,
-			detalle: row.motivo,
-			sacramento_id: row.sacramento_id
+			accion: _a[e.evento] ?? e.evento,
+			sobre: `${No[e.tipo]}: libro ${e.libro}, folio ${e.folio}, registro ${e.numero}`,
+			detalle: e.motivo,
+			sacramento_id: e.sacramento_id
 		});
 	}
-	close_batch();
-	return result;
+	return s(), a;
 }
-function staff_subject(row) {
-	if (row.entidad === "ministro") {
-		const name = full_name$1(row.ministro_nombre, row.ministro_paterno, row.ministro_materno);
-		return name ? [row.ministro_titulo, name].filter(Boolean).join(" ") : "(ministro que no está en esta PC)";
+function Uo(e) {
+	if (e.entidad === "ministro") {
+		let t = V(e.ministro_nombre, e.ministro_paterno, e.ministro_materno);
+		return t ? [e.ministro_titulo, t].filter(Boolean).join(" ") : "(ministro que no está en esta PC)";
 	}
-	const name = full_name$1(row.cuenta_nombre, row.cuenta_paterno, row.cuenta_materno);
-	if (!row.cuenta_username) return "(cuenta que no está en esta PC)";
-	return name ? `${name} (${row.cuenta_username})` : row.cuenta_username;
+	let t = V(e.cuenta_nombre, e.cuenta_paterno, e.cuenta_materno);
+	return e.cuenta_username ? t ? `${t} (${e.cuenta_username})` : e.cuenta_username : "(cuenta que no está en esta PC)";
 }
-function staff_modifications(db, parish_id, from, to) {
-	return db.prepare(`SELECT h.entidad, h.evento, h.detalle, h.fecha,
-				u.nombre, u.apellido_paterno, u.apellido_materno, u.username,
-				m.titulo AS ministro_titulo, m.nombre AS ministro_nombre, m.apellido_paterno AS ministro_paterno, m.apellido_materno AS ministro_materno,
-				c.nombre AS cuenta_nombre, c.apellido_paterno AS cuenta_paterno, c.apellido_materno AS cuenta_materno, c.username AS cuenta_username
-			 FROM historial_ministros_cuentas h
-			 LEFT JOIN usuarios u ON u.client_id = h.usuario_client_id
-			 LEFT JOIN ministros m ON h.entidad = 'ministro' AND m.client_id = h.entidad_client_id
-			 LEFT JOIN usuarios c ON h.entidad = 'usuario' AND c.client_id = h.entidad_client_id
-			 WHERE h.parroquia_id = ? AND h.fecha >= ? AND h.fecha < ?`).all(parish_id, from, to).map((row) => ({
-		fecha: row.fecha,
-		usuario: user_label(row),
-		tipo: row.entidad === "ministro" ? "ministros" : "cuentas",
-		accion: STAFF_EVENT_LABELS[row.entidad][row.evento] ?? row.evento,
-		sobre: staff_subject(row),
-		detalle: row.detalle,
+function Wo(e, t, n, r) {
+	return e.prepare("SELECT h.entidad, h.evento, h.detalle, h.fecha,\n				u.nombre, u.apellido_paterno, u.apellido_materno, u.username,\n				m.titulo AS ministro_titulo, m.nombre AS ministro_nombre, m.apellido_paterno AS ministro_paterno, m.apellido_materno AS ministro_materno,\n				c.nombre AS cuenta_nombre, c.apellido_paterno AS cuenta_paterno, c.apellido_materno AS cuenta_materno, c.username AS cuenta_username\n			 FROM historial_ministros_cuentas h\n			 LEFT JOIN usuarios u ON u.client_id = h.usuario_client_id\n			 LEFT JOIN ministros m ON h.entidad = 'ministro' AND m.client_id = h.entidad_client_id\n			 LEFT JOIN usuarios c ON h.entidad = 'usuario' AND c.client_id = h.entidad_client_id\n			 WHERE h.parroquia_id = ? AND h.fecha >= ? AND h.fecha < ?").all(t, n, r).map((e) => ({
+		fecha: e.fecha,
+		usuario: Bo(e),
+		tipo: e.entidad === "ministro" ? "ministros" : "cuentas",
+		accion: ga[e.entidad][e.evento] ?? e.evento,
+		sobre: Uo(e),
+		detalle: e.detalle,
 		sacramento_id: null
 	}));
 }
-function pc_modifications(from, to) {
-	return read_backup_log(database_paths().directory).filter((entry) => entry.fecha >= from && entry.fecha < to).map((entry) => ({
-		fecha: entry.fecha,
-		usuario: entry.usuario,
+function Go(e, t) {
+	return xo($n().directory).filter((n) => n.fecha >= e && n.fecha < t).map((e) => ({
+		fecha: e.fecha,
+		usuario: e.usuario,
 		tipo: "pc",
-		accion: PC_ACTIONS[entry.accion] ?? entry.accion,
-		sobre: entry.archivo,
+		accion: Po[e.accion] ?? e.accion,
+		sobre: e.archivo,
 		detalle: "En esta PC",
 		sacramento_id: null
 	}));
 }
-function list_modifications(db, session, filters) {
-	const parish_id = check_can_see(db, session, filters?.parroquia_id);
-	const { from, to } = date_range(filters ?? {});
-	const all = [
-		...record_modifications(db, parish_id, from, to),
-		...staff_modifications(db, parish_id, from, to),
-		...pc_modifications(from, to)
-	];
-	const users = [...new Set(all.map((item) => item.usuario))].sort((a, b) => a.localeCompare(b, "es"));
-	const shown = all.filter((item) => !filters?.tipo || item.tipo === filters.tipo).filter((item) => !filters?.usuario || item.usuario === filters.usuario).sort((a, b) => b.fecha.localeCompare(a.fecha));
-	const offset = ((Number.isInteger(filters?.pagina) && filters.pagina > 0 ? filters.pagina : 1) - 1) * 20;
+function Ko(e, t, n) {
+	let r = Ro(e, t, n?.parroquia_id), { from: i, to: a } = zo(n ?? {}), o = [
+		...Ho(e, r, i, a),
+		...Wo(e, r, i, a),
+		...Go(i, a)
+	], s = [...new Set(o.map((e) => e.usuario))].sort((e, t) => e.localeCompare(t, "es")), c = o.filter((e) => !n?.tipo || e.tipo === n.tipo).filter((e) => !n?.usuario || e.usuario === n.usuario).sort((e, t) => t.fecha.localeCompare(e.fecha)), l = ((Number.isInteger(n?.pagina) && n.pagina > 0 ? n.pagina : 1) - 1) * 20;
 	return {
-		resultados: shown.slice(offset, offset + 20),
-		total_paginas: Math.max(1, Math.ceil(shown.length / 20)),
-		usuarios: users
+		resultados: c.slice(l, l + 20),
+		total_paginas: Math.max(1, Math.ceil(c.length / 20)),
+		usuarios: s
 	};
 }
-var modification_routes = { "modifications.list": (filters, { db, session }) => {
-	return list_modifications(db, session, filters ?? {});
-} };
-//#endregion
-//#region electron/main/controllers/duplicates.ts
-var MAX_MATCHES_PER_PERSON = 50;
-var MIN_PERCENT = 75;
-var SIMILAR = .75;
-var FIELDS = [
+var qo = { "modifications.list": (e, { db: t, session: n }) => Ko(t, n, e ?? {}) }, Jo = 50, Yo = 75, Xo = .75, Zo = [
 	"dni",
 	"nombres",
 	"apellido_paterno",
@@ -3909,8 +2667,7 @@ var FIELDS = [
 	"fecha_nacimiento",
 	"padre",
 	"madre"
-];
-var WEIGHTS = {
+], Qo = {
 	dni: 40,
 	nombres: 25,
 	apellido_paterno: 20,
@@ -3918,8 +2675,7 @@ var WEIGHTS = {
 	fecha_nacimiento: 20,
 	padre: 10,
 	madre: 10
-};
-var LABELS = {
+}, $o = {
 	dni: "DNI",
 	nombres: "Nombres",
 	apellido_paterno: "Apellido paterno",
@@ -3928,1941 +2684,1034 @@ var LABELS = {
 	padre: "Padre",
 	madre: "Madre"
 };
-function normalize$1(value) {
-	return (value ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+function Y(e) {
+	return (e ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
-function edit_distance(a, b) {
-	let previous_row = [];
-	for (let j = 0; j <= b.length; j++) previous_row.push(j);
-	for (let i = 1; i <= a.length; i++) {
-		const row = [i];
-		for (let j = 1; j <= b.length; j++) {
-			const change_cost = a[i - 1] === b[j - 1] ? 0 : 1;
-			row[j] = Math.min(previous_row[j] + 1, row[j - 1] + 1, previous_row[j - 1] + change_cost);
+function es(e, t) {
+	let n = [];
+	for (let e = 0; e <= t.length; e++) n.push(e);
+	for (let r = 1; r <= e.length; r++) {
+		let i = [r];
+		for (let a = 1; a <= t.length; a++) {
+			let o = e[r - 1] === t[a - 1] ? 0 : 1;
+			i[a] = Math.min(n[a] + 1, i[a - 1] + 1, n[a - 1] + o);
 		}
-		previous_row = row;
+		n = i;
 	}
-	return previous_row[b.length];
+	return n[t.length];
 }
-function similarity(a, b) {
-	if (!a || !b) return 0;
-	if (a === b) return 1;
-	const words_a = a.split(" ");
-	const words_b = b.split(" ");
-	const shorter = words_a.length <= words_b.length ? words_a : words_b;
-	const longer = words_a.length <= words_b.length ? words_b : words_a;
-	if (shorter.every((word) => longer.includes(word))) return .85;
-	const longest = Math.max(a.length, b.length);
-	if (Math.abs(a.length - b.length) / longest > .25) return 0;
-	const ratio = 1 - edit_distance(a, b) / longest;
-	if (ratio >= SIMILAR) return ratio;
-	return 0;
+function ts(e, t) {
+	if (!e || !t) return 0;
+	if (e === t) return 1;
+	let n = e.split(" "), r = t.split(" "), i = n.length <= r.length ? n : r, a = n.length <= r.length ? r : n;
+	if (i.every((e) => a.includes(e))) return .85;
+	let o = Math.max(e.length, t.length);
+	if (Math.abs(e.length - t.length) / o > .25) return 0;
+	let s = 1 - es(e, t) / o;
+	return s >= Xo ? s : 0;
 }
-function compare_dates(a, b) {
-	if (!a || !b) return {
-		comparable: false,
+function ns(e, t) {
+	return !e || !t ? {
+		comparable: !1,
 		value: 0
-	};
-	if (a === b) return {
-		comparable: true,
+	} : e === t ? {
+		comparable: !0,
 		value: 1
-	};
-	return {
-		comparable: !(a.startsWith(b + "-") || b.startsWith(a + "-")),
+	} : {
+		comparable: !(e.startsWith(t + "-") || t.startsWith(e + "-")),
 		value: 0
 	};
 }
-function compare(input, candidate, old_names) {
-	const dni_comparable = Boolean(input.dni && candidate.dni);
-	const same_dni = dni_comparable && input.dni === normalize$1(candidate.dni);
-	const name_similarity = (field, current) => {
-		const options = [normalize$1(current), ...old_names.get(`${candidate.persona_id}:${field}`) ?? []];
-		return Math.max(...options.map((option) => similarity(input[field], option)));
-	};
-	const first_name_score = name_similarity("nombres", candidate.nombres);
-	const father_name_score = name_similarity("apellido_paterno", candidate.apellido_paterno);
-	if (!same_dni && (first_name_score === 0 || father_name_score === 0)) return null;
-	const results = {
+function rs(e, t, n) {
+	let r = !!(e.dni && t.dni), i = r && e.dni === Y(t.dni), a = (r, i) => {
+		let a = [Y(i), ...n.get(`${t.persona_id}:${r}`) ?? []];
+		return Math.max(...a.map((t) => ts(e[r], t)));
+	}, o = a("nombres", t.nombres), s = a("apellido_paterno", t.apellido_paterno);
+	if (!i && (o === 0 || s === 0)) return null;
+	let c = {
 		dni: {
-			comparable: dni_comparable,
-			value: same_dni ? 1 : 0
+			comparable: r,
+			value: +!!i
 		},
 		nombres: {
-			comparable: Boolean(input.nombres),
-			value: first_name_score
+			comparable: !!e.nombres,
+			value: o
 		},
 		apellido_paterno: {
-			comparable: Boolean(input.apellido_paterno),
-			value: father_name_score
+			comparable: !!e.apellido_paterno,
+			value: s
 		},
 		apellido_materno: {
-			comparable: Boolean(input.apellido_materno && candidate.apellido_materno),
-			value: name_similarity("apellido_materno", candidate.apellido_materno)
+			comparable: !!(e.apellido_materno && t.apellido_materno),
+			value: a("apellido_materno", t.apellido_materno)
 		},
-		fecha_nacimiento: compare_dates(input.fecha_nacimiento, normalize$1(candidate.fecha_nacimiento)),
+		fecha_nacimiento: ns(e.fecha_nacimiento, Y(t.fecha_nacimiento)),
 		padre: {
-			comparable: Boolean(input.padre && candidate.padre),
-			value: similarity(input.padre, normalize$1(candidate.padre))
+			comparable: !!(e.padre && t.padre),
+			value: ts(e.padre, Y(t.padre))
 		},
 		madre: {
-			comparable: Boolean(input.madre && candidate.madre),
-			value: similarity(input.madre, normalize$1(candidate.madre))
+			comparable: !!(e.madre && t.madre),
+			value: ts(e.madre, Y(t.madre))
 		}
-	};
-	let obtained_points = 0;
-	let possible_points = 0;
-	const matching_labels = [];
-	for (const field of FIELDS) {
-		const result = results[field];
-		if (!result.comparable) continue;
-		possible_points += WEIGHTS[field];
-		obtained_points += WEIGHTS[field] * result.value;
-		if (result.value >= SIMILAR) matching_labels.push(LABELS[field]);
+	}, l = 0, u = 0, d = [];
+	for (let e of Zo) {
+		let t = c[e];
+		t.comparable && (u += Qo[e], l += Qo[e] * t.value, t.value >= Xo && d.push($o[e]));
 	}
-	const percent = Math.round(obtained_points / possible_points * 100);
-	const names_match = first_name_score >= SIMILAR && father_name_score >= SIMILAR;
-	const different_dni = dni_comparable && !same_dni;
-	let has_independent_data = false;
-	for (const field of [
+	let f = Math.round(l / u * 100), p = o >= Xo && s >= Xo, m = r && !i, h = !1;
+	for (let e of [
 		"fecha_nacimiento",
 		"padre",
 		"madre"
-	]) if (results[field].comparable && results[field].value >= SIMILAR) has_independent_data = true;
-	if (same_dni && (first_name_score > 0 || father_name_score > 0)) return {
+	]) c[e].comparable && c[e].value >= Xo && (h = !0);
+	return i && (o > 0 || s > 0) || p && h && !m ? {
 		nivel: "alta",
-		porcentaje: percent,
-		coincide: matching_labels
-	};
-	if (names_match && has_independent_data && !different_dni) return {
-		nivel: "alta",
-		porcentaje: percent,
-		coincide: matching_labels
-	};
-	if (same_dni || percent >= MIN_PERCENT) return {
+		porcentaje: f,
+		coincide: d
+	} : i || f >= Yo ? {
 		nivel: "posible",
-		porcentaje: percent,
-		coincide: matching_labels
-	};
-	return null;
+		porcentaje: f,
+		coincide: d
+	} : null;
 }
-function normalized_values(person) {
+function is(e) {
 	return {
-		dni: normalize$1(person.dni),
-		nombres: normalize$1(person.nombres),
-		apellido_paterno: normalize$1(person.apellido_paterno),
-		apellido_materno: normalize$1(person.apellido_materno),
-		fecha_nacimiento: normalize$1(person.fecha_nacimiento),
-		padre: normalize$1(person.padre),
-		madre: normalize$1(person.madre)
+		dni: Y(e.dni),
+		nombres: Y(e.nombres),
+		apellido_paterno: Y(e.apellido_paterno),
+		apellido_materno: Y(e.apellido_materno),
+		fecha_nacimiento: Y(e.fecha_nacimiento),
+		padre: Y(e.padre),
+		madre: Y(e.madre)
 	};
 }
-function by_relevance(a, b) {
-	const level_difference = Number(b.nivel === "alta") - Number(a.nivel === "alta");
-	if (level_difference !== 0) return level_difference;
-	return b.porcentaje - a.porcentaje;
+function as(e, t) {
+	let n = Number(t.nivel === "alta") - Number(e.nivel === "alta");
+	return n === 0 ? t.porcentaje - e.porcentaje : n;
 }
-function find_duplicates(db, type, exclude_sacrament_id, people) {
-	if (!is_sacrament_type(type)) throw new ServiceError("Tipo de sacramento inválido.", 400);
-	const searchable = people.map((person) => ({
-		para: person.para ?? "",
-		values: normalized_values(person)
-	})).filter((person) => person.values.dni || person.values.nombres && person.values.apellido_paterno);
-	if (searchable.length === 0) return {
+function os(e, t, n, r) {
+	if (!bt(t)) throw new R("Tipo de sacramento inválido.", 400);
+	let i = r.map((e) => ({
+		para: e.para ?? "",
+		values: is(e)
+	})).filter((e) => e.values.dni || e.values.nombres && e.values.apellido_paterno);
+	if (i.length === 0) return {
 		matches: [],
 		total: 0
 	};
-	const excluded_id = Number.isInteger(exclude_sacrament_id) ? exclude_sacrament_id : 0;
-	const candidates = db.prepare(`SELECT s.id, sub.persona_id, s.libro, s.folio, s.numero, ${parish_label_sql("par")} AS parroquia_nombre,
+	let a = Number.isInteger(n) ? n : 0, o = e.prepare(`SELECT s.id, sub.persona_id, s.libro, s.folio, s.numero, ${Vr("par")} AS parroquia_nombre,
 				pe.dni, pe.nombres, pe.apellido_paterno, pe.apellido_materno, pe.fecha_nacimiento, pe.padre, pe.madre
-			 FROM (${people_of(type)}) sub
+			 FROM (${Ct(t)}) sub
 			 JOIN sacramentos s ON s.id = sub.sacramento_id
 			 JOIN personas pe ON pe.id = sub.persona_id
 			 JOIN parroquias par ON par.id = s.parroquia_id
-			 WHERE s.estado = 'vigente' AND s.id <> ?`).all(excluded_id);
-	const old_names = /* @__PURE__ */ new Map();
-	const corrections = db.prepare(`SELECT persona_id, campo_cambio, valor_nuevo FROM cambios_persona
-			 WHERE campo_cambio IN ('nombres', 'apellido_paterno', 'apellido_materno') AND valor_nuevo IS NOT NULL
-			   AND estado = 'aprobado'`).all();
-	for (const correction of corrections) {
-		const key = `${correction.persona_id}:${correction.campo_cambio}`;
-		const list = old_names.get(key) ?? [];
-		list.push(normalize$1(correction.valor_nuevo));
-		old_names.set(key, list);
+			 WHERE s.estado = 'vigente' AND s.id <> ?`).all(a), s = /* @__PURE__ */ new Map(), c = e.prepare("SELECT persona_id, campo_cambio, valor_nuevo FROM cambios_persona\n			 WHERE campo_cambio IN ('nombres', 'apellido_paterno', 'apellido_materno') AND valor_nuevo IS NOT NULL\n			   AND estado = 'aprobado'").all();
+	for (let e of c) {
+		let t = `${e.persona_id}:${e.campo_cambio}`, n = s.get(t) ?? [];
+		n.push(Y(e.valor_nuevo)), s.set(t, n);
 	}
-	let total = 0;
-	const found = [];
-	for (const person of searchable) {
-		const matches = [];
-		for (const candidate of candidates) {
-			const result = compare(person.values, candidate, old_names);
-			if (!result) continue;
-			matches.push({
-				sacramento_id: candidate.id,
-				para: person.para,
-				nivel: result.nivel,
-				porcentaje: result.porcentaje,
-				coincide: result.coincide,
-				nombre_completo: full_name$1(candidate.nombres, candidate.apellido_paterno, candidate.apellido_materno),
-				parroquia_nombre: candidate.parroquia_nombre,
-				libro: candidate.libro,
-				folio: candidate.folio,
-				numero: candidate.numero
+	let l = 0, u = [];
+	for (let e of i) {
+		let t = [];
+		for (let n of o) {
+			let r = rs(e.values, n, s);
+			r && t.push({
+				sacramento_id: n.id,
+				para: e.para,
+				nivel: r.nivel,
+				porcentaje: r.porcentaje,
+				coincide: r.coincide,
+				nombre_completo: V(n.nombres, n.apellido_paterno, n.apellido_materno),
+				parroquia_nombre: n.parroquia_nombre,
+				libro: n.libro,
+				folio: n.folio,
+				numero: n.numero
 			});
 		}
-		total += matches.length;
-		matches.sort(by_relevance);
-		found.push(...matches.slice(0, MAX_MATCHES_PER_PERSON));
+		l += t.length, t.sort(as), u.push(...t.slice(0, Jo));
 	}
-	found.sort(by_relevance);
-	return {
-		matches: found,
-		total
+	return u.sort(as), {
+		matches: u,
+		total: l
 	};
 }
-var duplicate_routes = { "sacraments.findDuplicates": (payload, { db }) => {
-	return find_duplicates(db, payload.tipo, payload.excluir_sacramento_id, payload.personas);
-} };
-//#endregion
-//#region node_modules/worker-f/lib/stringifyFunctionReferences.js
-var JAVASCRIPT_VARIABLE_NAME_REG_EXP = /^[$_\u0080-\uFFFFa-zA-Z][$_\u0080-\uFFFF\w]*$/;
-/**
-* In a given list of dependencies, it stringifies any functions to their javascript source code strings.
-* It could've used simple `.toString()` if it wasn't for "minification" process which eventually renames
-* all functions to random shortened names. Why do function names matter? Because the worker will have to
-* call those functions by name rather than by reference, because a worker can't share any runtime code
-* with the parent thread, hence the stringification to javascript source code.
-*
-* Alternatively, the code that is executed inside a worker could abstain from using global function references
-* and instead reference any functions from some kind of a `context` object. In that case, minifiers
-* won't touch the property names in that `context` object. The "pros" would be not having to use this "magic" function.
-* The "cons" would be having to prepend the `context.` prefix to every function being called,
-* and if any of those functions happen to call another functions, those would have to be called
-* from the `context` too, which could quickly turn the code into a context-passing "spaghetti" mess.
-* Not to mention having to define the `Context` type in case of TypeScript.
-* But otherwise, both approaches would work and there's no other difference between them.
-*
-* @param {function} getDependencies — Returns an array of dependencies. This function must adhere to a strict form: it has to be a "closure" that returns an array of named variables. The restriction is because the exact variable names have to be known from the stringified form of this function.
-* @returns {object} — An object of shape: `{ functions, values }` where `functions` contains the source code of any functions by their actual name, and `values` contains any "regular values" — strings, numbers, objects, arrays, etc — in their original (non-stringified) form.
-*/
-function stringifyFunctionReferences(getDependencies) {
-	const functions = {};
-	const variables = {};
-	const references = getDependencies();
-	const getReferencesSourceCode = getDependencies.toString();
-	const referencedNames = getReferencesSourceCode.slice(getReferencesSourceCode.indexOf("[") + 1, getReferencesSourceCode.lastIndexOf("]")).split(",").map((_) => _.trim());
-	for (const name of referencedNames) if (!JAVASCRIPT_VARIABLE_NAME_REG_EXP.test(name)) throw new Error(`Invalid dependency name: ${name}`);
-	let i = 0;
-	while (i < references.length) {
-		let name = referencedNames[i];
-		let value = references[i];
-		if (typeof value === "function") functions[name] = getFunctionSourceCode(value, name);
-		else variables[name] = value;
-		i++;
+var ss = { "sacraments.findDuplicates": (e, { db: t }) => os(t, e.tipo, e.excluir_sacramento_id, e.personas) }, cs = /^[$_\u0080-\uFFFFa-zA-Z][$_\u0080-\uFFFF\w]*$/;
+function ls(e) {
+	let t = {}, n = {}, r = e(), i = e.toString(), a = i.slice(i.indexOf("[") + 1, i.lastIndexOf("]")).split(",").map((e) => e.trim());
+	for (let e of a) if (!cs.test(e)) throw Error(`Invalid dependency name: ${e}`);
+	let o = 0;
+	for (; o < r.length;) {
+		let e = a[o], i = r[o];
+		typeof i == "function" ? t[e] = us(i, e) : n[e] = i, o++;
 	}
 	return {
-		functions,
-		variables
+		functions: t,
+		variables: n
 	};
 }
-/**
-* Returns the source code for a function or a class.
-*
-* For non-"native" classes, the end result will depend on the name of the class,
-* which should be passed as a second argument for that reason. Specifically,
-* the name of the class will be used when defining its `prototype` properties.
-*
-* "Native" functions or classes will be stringified to their "native" global name.
-* For example, a reference to `ArrayBuffer` will be stringified as `"ArrayBuffer"`.
-*
-* @param {function} func
-* @param {string} name
-* @returns {string}
-*/
-function getFunctionSourceCode(func, name) {
-	const funcSourceCode = func.toString();
-	if (func.prototype) {
-		if (funcSourceCode.indexOf("[native code]") >= 0) {
-			const funcNameStartsAt = funcSourceCode.indexOf(" ", 8) + 1;
-			const funcNameEndsBefore = funcSourceCode.indexOf("(", funcNameStartsAt);
-			return funcSourceCode.slice(funcNameStartsAt, funcNameEndsBefore);
-		} else {
-			let code = funcSourceCode;
-			for (const key in func.prototype) code += ";" + name + ".prototype." + key + "=" + func.prototype[key].toString();
-			return code;
+function us(e, t) {
+	let n = e.toString();
+	if (e.prototype) {
+		if (n.indexOf("[native code]") >= 0) {
+			let e = n.indexOf(" ", 8) + 1, t = n.indexOf("(", e);
+			return n.slice(e, t);
 		}
-	} else return funcSourceCode;
+		{
+			let r = n;
+			for (let n in e.prototype) r += ";" + t + ".prototype." + n + "=" + e.prototype[n].toString();
+			return r;
+		}
+	}
+	return n;
 }
 //#endregion
 //#region node_modules/worker-f/lib/createWorker.js
-/**
-* Creates a worker.
-*
-* @example
-* ```js
-* // When running in a web browser.
-* import createWorkerInBrowser from './createWorkerInBrowser.ts'
-*
-* // Create a worker.
-* const workerFn = createWorkerFn(
-* 	// Creates a worker in a given environment.
-* 	createWorkerInBrowser,
-*
-* 	// (optional) Filters `transferList` argument.
-* 	undefined,
-*
-* 	// Any "outside" dependencies that're referenced in the function (below).
-* 	[() => [outsideVar1, outsideVar2, func1, func2]],
-*
-* 	// Returns a function in the worker that processes input data.
-* 	(respond) => {
-*  	return (data) => {
-* 			// Process the data (perform some kind of calculation).
-* 			const result = processData(data)
-* 			// Post the result of the calculation back to the main thread.
-* 			respond(result) // (optional) add `transferList` argument.
-* 		}
-*  },
-*
-* 	// A function in the main thread that will be called every time
-* 	// when the worker has finished processing the data
-* 	// (or threw an error while doing that).
-* 	(error, result) => {
-* 		if (error) {
-* 			workerFn.stop()
-* 			throw error
-* 		}
-* 		// If no more data will be passed to the worker, it should be terminated.
-* 		workerFn.stop()
-* 		console.log(result)
-* 	}
-* )
-*
-* workerFn.start()
-*
-* // Post a message with some data to the worker
-* // so that it starts processing the data
-* // and later posts a message back to the main thread
-* // with the result of the calculation.
-* workerFn.input(inputData) // (optional) add `transferList` argument.
-* ```
-*
-* @param {function} createWorkerInEnvironment — Creates a worker in a given environment. The worker must call globally-available `onMessage(data)` function every time it receives a message, and it must define a `var postMessage = (data) => void` function that posts a message to the parent (main) thread.
-* @param {function} createInputHandler — A "creator" that creates a function that will be called with message data every time a message is sent to this worker. The "creator" function receives a single argument — a function that posts data back to the main thread, with two arguments: `outputData` and (optional) `transferList`.
-* @param {function} onError — This function will be called every time when there was an error while processing an incoming message. It would be logical to call `worker.terminate()` inside this function.
-* @param {function} onOutput — This function will be called every time when done processing an incoming message.
-* @param {function} getFromCache — Could be used to add caching. Has no arguments. Returns the cached value.
-* @param {function} setInCache — Could be used to add caching. Receives the value to cache as an argument. Doesn't return anything.
-* @returns {Worker} — An object with methods: `start(getDependenciesFunctionOrArrayOfGetDependenciesFunctions)`, `stop()`, `input(data, [transferList])`. Calling `stop()` requests termination of the worker. Calling `stop()` multiple times is safe and will not throw any errors.
-*/
-function createWorker(createWorkerInEnvironment, createInputHandler, onError, onOutput, getFromCache, setInCache) {
-	let started = false;
-	let worker;
-	const stop = () => {
-		worker.stop();
-	};
-	const ingest = (data, transferList) => {
+function ds(e, t, n, r, i, a) {
+	let o = !1, s, c = () => {
+		s.stop();
+	}, l = (e, t) => {
 		try {
-			worker.ingest(data, transferList);
-		} catch (error) {
-			stop();
-			throw error;
+			s.ingest(e, t);
+		} catch (e) {
+			throw c(), e;
 		}
 	};
-	const start = (arrayOfGetDependenciesFunctions, dependenciesTransferList) => {
-		if (started) throw new Error("Was started");
-		started = true;
-		const cacheValue = getFromCache();
-		const cachedCodeAndVars = cacheValue && cacheValue._;
-		const codeAndVars = cachedCodeAndVars || getCodeAndVars(createInputHandler, arrayOfGetDependenciesFunctions);
-		if (!cachedCodeAndVars) setInCache({ _: codeAndVars });
-		const [code, vars] = codeAndVars;
-		const getOtherFromCache = () => {
-			const properties = getFromCache();
-			if (properties) return properties.other;
-		};
-		const setOtherInCache = (value) => {
-			setInCache(Object.assign(Object.assign({}, getFromCache()), { other: value }));
-		};
-		worker = createWorkerInEnvironment(code, getOtherFromCache, setOtherInCache, onError, onOutput);
-		if (vars) ingest(vars, dependenciesTransferList);
-	};
 	return {
-		start,
-		stop,
-		ingest
+		start: (c, u) => {
+			if (o) throw Error("Was started");
+			o = !0;
+			let d = i(), f = d && d._, p = f || ps(t, c);
+			f || a({ _: p });
+			let [m, h] = p;
+			s = e(m, () => {
+				let e = i();
+				if (e) return e.other;
+			}, (e) => {
+				a(Object.assign(Object.assign({}, i()), { other: e }));
+			}, n, r), h && l(h, u);
+		},
+		stop: c,
+		ingest: l
 	};
 }
-var JAVASCRIPT_CODE_AFTER_CREATE_INPUT_HANDLER_FUNCTION = ")(postMessage)}";
-function getCodeAndVars(createInputHandler, arrayOfGetDependenciesFunctions) {
-	const [functionDefinitions, vars] = createFunctionsCodeAndVars(arrayOfGetDependenciesFunctions);
-	return [functionDefinitions + ";var onMessage = function(data) {for (var key in data) {self[key] = data[key]}onMessage = (" + createInputHandler.toString() + JAVASCRIPT_CODE_AFTER_CREATE_INPUT_HANDLER_FUNCTION, vars];
+var fs = ")(postMessage)}";
+function ps(e, t) {
+	let [n, r] = ms(t);
+	return [n + ";var onMessage = function(data) {for (var key in data) {self[key] = data[key]}onMessage = (" + e.toString() + fs, r];
 }
-function createFunctionsCodeAndVars(arrayOfGetDependenciesFunctions) {
-	let funcs = {};
-	let vars = {};
-	for (const getDependencies of arrayOfGetDependenciesFunctions) {
-		const { functions, variables } = stringifyFunctionReferences(getDependencies);
-		funcs = Object.assign(Object.assign({}, funcs), functions);
-		vars = Object.assign(Object.assign({}, vars), variables);
+function ms(e) {
+	let t = {}, n = {};
+	for (let r of e) {
+		let { functions: e, variables: i } = ls(r);
+		t = Object.assign(Object.assign({}, t), e), n = Object.assign(Object.assign({}, n), i);
 	}
-	return [Object.keys(funcs).map((functionName) => {
-		return functionName + "=" + funcs[functionName];
-	}).join(";"), vars];
+	return [Object.keys(t).map((e) => e + "=" + t[e]).join(";"), n];
 }
 //#endregion
 //#region node_modules/worker-f/lib/createWorkerFunctionOrStream.js
-function createWorkerFunctionOrStream(createWorkerInEnvironment, fnOrAlias, createMethods, createInputHandler, handleError, handleOutput) {
-	let started = false;
-	let stopped = false;
-	let getDependenciesFunctions = [];
-	const dependenciesTransferList = void 0;
-	let inputTransferList = () => [];
-	let outputTransferList = () => [];
-	let alias = void 0;
-	let cacheValue = void 0;
-	const getFromCache = (cacheKey) => {
-		return CACHE[cacheKey];
-	};
-	const setInCache = (cacheKey, value) => {
-		CACHE[cacheKey] = value;
-	};
-	const mustHaveStarted = () => {
-		if (!started) throw new Error("Not started");
-	};
-	const mustNotHaveStarted = () => {
-		if (started) throw new Error("Was started");
-	};
-	const mustNotHaveStopped = () => {
-		if (stopped) throw new Error("Was stopped");
-	};
-	const mustNotHaveAlias = () => {
-		if (alias) throw new Error("Has alias");
-	};
-	const argumentMustBeFunction = (arg) => {
-		if (typeof arg !== "function") throw new TypeError("Argument must be a function");
-	};
-	let fn;
-	if (typeof fnOrAlias === "string") {
-		alias = fnOrAlias;
-		cacheValue = getFromCache(alias);
-		if (!cacheValue || !cacheValue.$) throw new Error("Not found");
-		fn = cacheValue.$[0];
-		getDependenciesFunctions = cacheValue.$[1];
-		inputTransferList = cacheValue.$[2];
-		outputTransferList = cacheValue.$[3];
-		cacheValue.$[4];
-	} else fn = fnOrAlias;
-	argumentMustBeFunction(fn);
-	let worker;
-	/**
-	* Adds external dependencies.
-	* These dependencies must not change after the function is started.
-	*
-	* @param {function} getDependencies — A "closure" function that returns an array of dependencies — global variables or functions — that will be used in this worker. If some dependencies get overlooked, the worker will throw "[name] is not defined".
-	*/
-	const addDependencies_ = (getDependencies) => {
-		mustNotHaveStopped();
-		mustNotHaveStarted();
-		argumentMustBeFunction(getDependencies);
-		getDependenciesFunctions.push(getDependencies);
-	};
-	const start = () => {
-		mustNotHaveStopped();
-		mustNotHaveStarted();
-		const getInitialDependencies = () => [
-			fn,
-			outputTransferList,
-			createInputHandler
-		];
-		addDependencies_(getInitialDependencies);
-		started = true;
-		worker.start(getDependenciesFunctions, dependenciesTransferList);
-	};
-	const stop = () => {
-		stopped = true;
-		worker.stop();
-	};
-	const sendToWorker = (inputArgs) => {
-		worker.ingest([Date.now(), inputArgs], inputTransferList(...inputArgs));
-	};
-	let numberOrUndefined;
-	const workerFn = Object.assign({
-		inputLatency: numberOrUndefined,
-		outputLatency: numberOrUndefined,
-		/**
-		* Adds external dependencies.
-		* These dependencies must not change after the function is started.
-		*
-		* @param {function} getDependencies — A "closure" function that returns an array of dependencies — global variables or functions — that will be used in this worker. If some dependencies get overlooked, the worker will throw "[name] is not defined".
-		*/
-		addDependencies(getDependencies) {
-			mustNotHaveAlias();
-			addDependencies_(getDependencies);
+function hs(e, t, n, r, i, a) {
+	let o = !1, s = !1, c = [], l = () => [], u = () => [], d, f, p = (e) => gs[e], m = (e, t) => {
+		gs[e] = t;
+	}, h = () => {
+		if (!o) throw Error("Not started");
+	}, g = () => {
+		if (o) throw Error("Was started");
+	}, _ = () => {
+		if (s) throw Error("Was stopped");
+	}, v = () => {
+		if (d) throw Error("Has alias");
+	}, y = (e) => {
+		if (typeof e != "function") throw TypeError("Argument must be a function");
+	}, b;
+	if (typeof t == "string") {
+		if (d = t, f = p(d), !f || !f.$) throw Error("Not found");
+		b = f.$[0], c = f.$[1], l = f.$[2], u = f.$[3], f.$[4];
+	} else b = t;
+	y(b);
+	let x, ee = (e) => {
+		_(), g(), y(e), c.push(e);
+	}, S = () => {
+		_(), g(), ee(() => [
+			b,
+			u,
+			r
+		]), o = !0, x.start(c, void 0);
+	}, C = () => {
+		s = !0, x.stop();
+	}, w = (e) => {
+		x.ingest([Date.now(), e], l(...e));
+	}, T, E = Object.assign({
+		inputLatency: T,
+		outputLatency: T,
+		addDependencies(e) {
+			v(), ee(e);
 		},
-		inputTransferList: (fn) => {
-			mustNotHaveStopped();
-			mustNotHaveStarted();
-			mustNotHaveAlias();
-			argumentMustBeFunction(fn);
-			inputTransferList = fn;
+		inputTransferList: (e) => {
+			_(), g(), v(), y(e), l = e;
 		},
-		outputTransferList: (fn) => {
-			mustNotHaveStopped();
-			mustNotHaveStarted();
-			mustNotHaveAlias();
-			argumentMustBeFunction(fn);
-			outputTransferList = fn;
+		outputTransferList: (e) => {
+			_(), g(), v(), y(e), u = e;
 		},
-		alias(alias_) {
-			mustNotHaveStopped();
-			mustNotHaveStarted();
-			mustNotHaveAlias();
-			alias = alias_;
-			setInCache(alias, { $: [
-				fn,
-				getDependenciesFunctions,
-				inputTransferList,
-				outputTransferList
+		alias(e) {
+			_(), g(), v(), d = e, m(d, { $: [
+				b,
+				c,
+				l,
+				u
 			] });
 		},
-		start,
-		stop
-	}, createMethods(start, stop, started, stopped, sendToWorker, mustHaveStarted, mustNotHaveStarted, mustNotHaveStopped));
-	const getOtherFromCache = () => {
-		if (alias) {
-			const properties = getFromCache(alias);
-			if (properties) return properties.other;
-		}
-	};
-	const setOtherInCache = (value) => {
-		if (alias) setInCache(alias, Object.assign(Object.assign({}, getFromCache(alias)), { other: value }));
-	};
-	worker = createWorker(createWorkerInEnvironment, (sendOutput_) => {
-		let inputSentTimestamp = -1;
-		let inputReceivedTimestamp = -1;
-		const sendOutput = (output) => {
-			sendOutput_([
-				inputSentTimestamp,
-				inputReceivedTimestamp,
+		start: S,
+		stop: C
+	}, n(S, C, o, s, w, h, g, _));
+	return x = ds(e, (e) => {
+		let t = -1, n = -1, i = r(b, (r) => {
+			e([
+				t,
+				n,
 				Date.now(),
-				output
-			], outputTransferList(output));
-		};
-		const inputHandler = createInputHandler(fn, sendOutput);
-		return ([inputSentAt, input]) => {
-			inputSentTimestamp = inputSentAt;
-			inputReceivedTimestamp = Date.now();
-			return inputHandler(input);
-		};
-	}, (error) => {
-		if (!stopped) handleError(error);
-	}, ([inputSentTimestamp, inputReceivedTimestamp, outputTimestamp, output]) => {
-		if (!stopped) {
-			if (inputSentTimestamp !== -1) workerFn.inputLatency = inputReceivedTimestamp - inputSentTimestamp;
-			workerFn.outputLatency = Date.now() - outputTimestamp;
-			handleOutput(output);
+				r
+			], u(r));
+		});
+		return ([e, r]) => (t = e, n = Date.now(), i(r));
+	}, (e) => {
+		s || i(e);
+	}, ([e, t, n, r]) => {
+		s || (e !== -1 && (E.inputLatency = t - e), E.outputLatency = Date.now() - n, a(r));
+	}, () => {
+		if (d) {
+			let e = p(d);
+			if (e) return e.other;
 		}
-	}, getOtherFromCache, setOtherInCache);
-	return workerFn;
+	}, (e) => {
+		d && m(d, Object.assign(Object.assign({}, p(d)), { other: e }));
+	}), E;
 }
-var CACHE = {};
+var gs = {};
 //#endregion
 //#region node_modules/worker-f/lib/createWorkerFunction.js
-function createWorkerFunction(createWorkerInEnvironment, fnOrAlias) {
-	let resolveCall = void 0;
-	let rejectCall = void 0;
-	const createMethods = (start, stop, started, stopped, sendToWorker, mustHaveStarted, mustNotHaveStarted, mustNotHaveStopped) => ({
-		call(...args) {
-			mustNotHaveStopped();
-			mustHaveStarted();
-			if (resolveCall || rejectCall) throw new Error("Previous call not finished");
-			return new Promise((resolve, reject) => {
-				resolveCall = resolve;
-				rejectCall = reject;
-				sendToWorker(args);
+function _s(e, t) {
+	let n, r;
+	return hs(e, t, (e, t, i, a, o, s, c, l) => ({
+		call(...e) {
+			if (l(), s(), n || r) throw Error("Previous call not finished");
+			return new Promise((t, i) => {
+				n = t, r = i, o(e);
 			});
 		},
-		callOnce(...args) {
-			start();
-			return this.call(...args).finally(stop);
+		callOnce(...n) {
+			return e(), this.call(...n).finally(t);
 		}
+	}), (e, t) => {
+		let n = (e) => typeof e == "object" && !!e && typeof e.then == "function";
+		return (r) => {
+			let i = e(...r);
+			n(i) ? i.then(t) : t(i);
+		};
+	}, (e) => {
+		if (r) r(e), n = void 0, r = void 0;
+		else throw Error("`reject` callback not found");
+	}, (e) => {
+		if (n) n(e), n = void 0, r = void 0;
+		else throw Error("`resolve` callback not found");
 	});
-	const createInputHandler = (fn, emit) => {
-		const isPromise = (anything) => {
-			return anything !== null && typeof anything === "object" && typeof anything.then === "function";
-		};
-		return (args) => {
-			const result = fn(...args);
-			if (isPromise(result)) result.then(emit);
-			else emit(result);
-		};
-	};
-	const handleError = (error) => {
-		if (rejectCall) {
-			rejectCall(error);
-			resolveCall = void 0;
-			rejectCall = void 0;
-		} else throw new Error("`reject` callback not found");
-	};
-	const handleOutput = (output) => {
-		if (resolveCall) {
-			resolveCall(output);
-			resolveCall = void 0;
-			rejectCall = void 0;
-		} else throw new Error("`resolve` callback not found");
-	};
-	return createWorkerFunctionOrStream(createWorkerInEnvironment, fnOrAlias, createMethods, createInputHandler, handleError, handleOutput);
 }
 //#endregion
 //#region node_modules/worker-f/lib/environment/createWorkerInNode.js
-/**
-* Creates a worker in Node.js.
-*
-* Defines a `var postMessage = (data, [transferList]) => ...` function.
-* Requires a `var onMessage = (data) => ...` function to be defined.
-*
-* @param {string} javascriptCode
-* @param {function} getFromCache — Could be used to add caching. Has no arguments. Returns the cached value.
-* @param {function} setInCache — Could be used to add caching. Receives the value to cache as an argument. Doesn't return anything.
-* @param {function} onError — This function will be called every time when there was an error while processing an incoming message. It would be logical to call `worker.terminate()` inside this function.
-* @param {function} onOutput — This function will be called every time when done processing an incoming message.
-* @returns {Worker} — An object with methods: `ingest(data, transferList)`, `stop()`.
-*/
-function createWorkerInNode(javascriptCode, getFromCache, setInCache, onError, onOutput) {
-	let requestedTermination = false;
-	let processedError = false;
-	let code = getFromCache();
-	if (!code) {
-		code = createWorkerCode(javascriptCode);
-		setInCache(code);
-	}
-	const worker = new Worker(code, { eval: true }).on("error", (error) => {
-		processedError = true;
-		onError(error);
-	}).on("message", (message) => {
-		onOutput(message);
-	}).on("exit", (exitCode) => {
-		if (exitCode && !processedError && !requestedTermination) onError(/* @__PURE__ */ new Error("Exited with code " + exitCode));
+function vs(e, t, n, r, i) {
+	let a = !1, o = !1, s = t();
+	s || (s = ys(e), n(s));
+	let c = new O(s, { eval: !0 }).on("error", (e) => {
+		o = !0, r(e);
+	}).on("message", (e) => {
+		i(e);
+	}).on("exit", (e) => {
+		e && !o && !a && r(/* @__PURE__ */ Error("Exited with code " + e));
 	});
-	const stop = () => {
-		requestedTermination = true;
-		Worker.prototype.terminate.call(worker);
-	};
 	return {
-		stop,
-		ingest: worker.postMessage.bind(worker)
+		stop: () => {
+			a = !0, O.prototype.terminate.call(c);
+		},
+		ingest: c.postMessage.bind(c)
 	};
 }
-function createWorkerCode(javascriptCode) {
-	return javascriptCode + ";" + JAVASCRIPT_CODE_ADDITIONAL;
+function ys(e) {
+	return e + ";" + bs;
 }
-var JAVASCRIPT_CODE_ADDITIONAL = "var workerThreads = require(\"worker_threads\");workerThreads.parentPort.on(\"message\", function(data) {onMessage(data)});var postMessage = function(data, transferList) {workerThreads.parentPort.postMessage(data, transferList)};self = global";
+var bs = "var workerThreads = require(\"worker_threads\");workerThreads.parentPort.on(\"message\", function(data) {onMessage(data)});var postMessage = function(data, transferList) {workerThreads.parentPort.postMessage(data, transferList)};self = global";
 //#endregion
 //#region node_modules/worker-f/lib/export/node/createWorkerFunctionInNode.js
-function createWorkerFunctionInNode(fnOrAlias) {
-	return createWorkerFunction(createWorkerInNode, fnOrAlias);
+function xs(e) {
+	return _s(vs, e);
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/saxen/parser.js
-function _typeof$8(o) {
+function Ss(e) {
 	"@babel/helpers - typeof";
-	return _typeof$8 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$8(o);
+	return Ss = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, Ss(e);
 }
-function Parser_(options) {
-	var fromCharCode = String.fromCharCode;
-	var hasOwnProperty = Object.prototype.hasOwnProperty;
-	var ENTITY_PATTERN = /&#(\d+);|&#x([0-9a-f]+);|&(\w+);/gi;
-	var ENTITY_MAPPING = {
-		"amp": "&",
-		"apos": "'",
-		"gt": ">",
-		"lt": "<",
-		"quot": "\""
+function Cs(e) {
+	var t = String.fromCharCode, n = Object.prototype.hasOwnProperty, r = /&#(\d+);|&#x([0-9a-f]+);|&(\w+);/gi, i = {
+		amp: "&",
+		apos: "'",
+		gt: ">",
+		lt: "<",
+		quot: "\""
 	};
-	Object.keys(ENTITY_MAPPING).forEach(function(k) {
-		ENTITY_MAPPING[k.toUpperCase()] = ENTITY_MAPPING[k];
+	Object.keys(i).forEach(function(e) {
+		i[e.toUpperCase()] = i[e];
 	});
-	function replaceEntities(_, d, x, z) {
-		if (z) {
-			if (hasOwnProperty.call(ENTITY_MAPPING, z)) return ENTITY_MAPPING[z];
-			else return "&" + z + ";";
-		}
-		if (d) return fromCharCode(d);
-		return fromCharCode(parseInt(x, 16));
+	function a(e, r, a, o) {
+		return o ? n.call(i, o) ? i[o] : "&" + o + ";" : t(r || parseInt(a, 16));
 	}
-	/**
-	* A basic entity decoder that can decode a minimal
-	* sub-set of reserved names (&amp;) as well as
-	* hex (&#xaaf;) and decimal (&#1231;) encoded characters.
-	*
-	* @param {string} s
-	*
-	* @return {string} decoded string
-	*/
-	function decodeEntities(s) {
-		if (s.length > 3 && s.indexOf("&") !== -1) return s.replace(ENTITY_PATTERN, replaceEntities);
-		return s;
+	function o(e) {
+		return e.length > 3 && e.indexOf("&") !== -1 ? e.replace(r, a) : e;
 	}
-	var NON_WHITESPACE_OUTSIDE_ROOT_NODE = "non-whitespace outside of root node";
-	function error(msg) {
-		return new Error(msg);
+	var s = "non-whitespace outside of root node";
+	function c(e) {
+		return Error(e);
 	}
-	function missingNamespaceForPrefix(prefix) {
-		return "missing namespace for prefix <" + prefix + ">";
+	function l(e) {
+		return "missing namespace for prefix <" + e + ">";
 	}
-	function getter(getFn) {
+	function u(e) {
 		return {
-			"get": getFn,
-			"enumerable": true
+			get: e,
+			enumerable: !0
 		};
 	}
-	function cloneNsMatrix(nsMatrix) {
-		var clone = {}, key;
-		for (key in nsMatrix) clone[key] = nsMatrix[key];
-		return clone;
+	function d(e) {
+		var t = {}, n;
+		for (n in e) t[n] = e[n];
+		return t;
 	}
-	var NAME_CACHE = Symbol("nameCache");
-	function uriPrefix(prefix) {
-		return prefix + "$uri";
+	var f = Symbol("nameCache");
+	function p(e) {
+		return e + "$uri";
 	}
-	function buildNsMatrix(nsUriToPrefix) {
-		var nsMatrix = {}, uri, prefix;
-		for (uri in nsUriToPrefix) {
-			prefix = nsUriToPrefix[uri];
-			nsMatrix[prefix] = prefix;
-			nsMatrix[uriPrefix(prefix)] = uri;
-		}
-		return nsMatrix;
+	function m(e) {
+		var t = {}, n, r;
+		for (n in e) r = e[n], t[r] = r, t[p(r)] = n;
+		return t;
 	}
-	function noopGetContext() {
+	function h() {
 		return {
 			line: 0,
 			column: 0
 		};
 	}
-	function throwFunc(err) {
-		throw err;
+	function g(e) {
+		throw e;
 	}
-	/**
-	* Creates a new parser with the given options.
-	*
-	* @constructor
-	*
-	* @param  {!Object<string, ?>=} options
-	*/
-	function Parser(options) {
-		if (!this) return new Parser(options);
-		var proxy = options && options["proxy"];
-		var onText, onOpenTag, onCloseTag, onCDATA, onError = throwFunc, onWarning, onComment, onQuestion, onAttention;
-		var getContext = noopGetContext;
-		/**
-		* Are we currently consuming a chunked stream of XML,
-		* i.e. is a `write` call in progress that may be followed
-		* by more chunks?
-		*
-		* @type {boolean}
-		*/
-		var streaming = false;
-		/**
-		* Did we already encounter the root tag?
-		*
-		* Persisted across `write` calls so we can detect a missing
-		* start tag once the stream ends.
-		*
-		* @type {boolean}
-		*/
-		var rootTagFound = false;
-		/**
-		* Not yet parsed remainder of the previously written chunk,
-		* i.e. an incomplete token that awaits more input.
-		*
-		* @type {string}
-		*/
-		var leftoverXml = "";
-		/**
-		* Do we need to parse the current elements attributes for namespaces?
-		*
-		* @type {boolean}
-		*/
-		var maybeNS = false;
-		/**
-		* Do we process namespaces at all?
-		*
-		* @type {boolean}
-		*/
-		var isNamespace = false;
-		/**
-		* The caught error returned on parse end
-		*
-		* @type {Error}
-		*/
-		var returnError = null;
-		/**
-		* Should we stop parsing?
-		*
-		* @type {boolean}
-		*/
-		var parseStop = false;
-		/**
-		* Namespace + node state shared across (streamed) parse runs.
-		*/
-		var nsMatrixStack, nsMatrix, nodeStack;
-		/**
-		* A map of { uri: prefix } used by the parser.
-		*
-		* This map will ensure we can normalize prefixes during processing;
-		* for each uri, only one prefix will be exposed to the handlers.
-		*
-		* @type {!Object<string, string>}}
-		*/
-		var nsUriToPrefix;
-		/**
-		* Handle parse error.
-		*
-		* @param  {string|Error} err
-		*/
-		function handleError(err) {
-			if (!(err instanceof Error)) err = error(err);
-			returnError = err;
-			onError(err, getContext);
+	function _(e) {
+		if (!this) return new _(e);
+		var t = e && e.proxy, n, r, i, a, v = g, y, b, x, ee, S = h, C = !1, w = !1, T = "", E = !1, D = !1, O = null, k = !1, te, A, ne, re;
+		function j(e) {
+			e instanceof Error || (e = c(e)), O = e, v(e, S);
 		}
-		/**
-		* Handle parse error.
-		*
-		* @param  {string|Error} err
-		*/
-		function handleWarning(err) {
-			if (!onWarning) return;
-			if (!(err instanceof Error)) err = error(err);
-			onWarning(err, getContext);
+		function M(e) {
+			y && (e instanceof Error || (e = c(e)), y(e, S));
 		}
-		/**
-		* Register parse listener.
-		*
-		* @param  {string}   name
-		* @param  {Function} cb
-		*
-		* @return {Parser}
-		*/
-		this["on"] = function(name, cb) {
-			if (typeof cb !== "function") throw error("required args <name, cb>");
-			switch (name) {
+		this.on = function(e, t) {
+			if (typeof t != "function") throw c("required args <name, cb>");
+			switch (e) {
 				case "openTag":
-					onOpenTag = cb;
+					r = t;
 					break;
 				case "text":
-					onText = cb;
+					n = t;
 					break;
 				case "closeTag":
-					onCloseTag = cb;
+					i = t;
 					break;
 				case "error":
-					onError = cb;
+					v = t;
 					break;
 				case "warn":
-					onWarning = cb;
+					y = t;
 					break;
 				case "cdata":
-					onCDATA = cb;
+					a = t;
 					break;
 				case "attention":
-					onAttention = cb;
+					ee = t;
 					break;
 				case "question":
-					onQuestion = cb;
+					x = t;
 					break;
 				case "comment":
-					onComment = cb;
+					b = t;
 					break;
-				default: throw error("unsupported event: " + name);
+				default: throw c("unsupported event: " + e);
 			}
 			return this;
+		}, this.ns = function(e) {
+			if (e === void 0 && (e = {}), Ss(e) !== "object") throw c("required args <nsMap={}>");
+			var t = {}, n;
+			for (n in e) t[n] = e[n];
+			return D = !0, re = t, this;
 		};
-		/**
-		* Set the namespace to prefix mapping.
-		*
-		* @example
-		*
-		* parser.ns({
-		*   'http://foo': 'foo',
-		*   'http://bar': 'bar'
-		* });
-		*
-		* @param  {!Object<string, string>} nsMap
-		*
-		* @return {Parser}
-		*/
-		this["ns"] = function(nsMap) {
-			if (typeof nsMap === "undefined") nsMap = {};
-			if (_typeof$8(nsMap) !== "object") throw error("required args <nsMap={}>");
-			var _nsUriToPrefix = {}, k;
-			for (k in nsMap) _nsUriToPrefix[k] = nsMap[k];
-			isNamespace = true;
-			nsUriToPrefix = _nsUriToPrefix;
-			return this;
-		};
-		/**
-		* Reset the parser state before a (streamed) parse run.
-		*/
-		function resetState() {
-			nsMatrixStack = isNamespace ? [] : null;
-			nsMatrix = isNamespace ? buildNsMatrix(nsUriToPrefix) : null;
-			nodeStack = [];
-			getContext = noopGetContext;
-			parseStop = false;
-			returnError = null;
-			rootTagFound = false;
-			leftoverXml = "";
+		function ie() {
+			te = D ? [] : null, A = D ? m(re) : null, ne = [], S = h, k = !1, O = null, w = !1, T = "";
 		}
-		/**
-		* Parse a complete xml string.
-		*
-		* @param  {string} xml
-		*
-		* @return {Error} returnError, if not thrown
-		*/
-		this["parse"] = function(xml) {
-			if (typeof xml !== "string") throw error("required args <xml=string>");
-			if (streaming) throw error("parse during stream; call end() first");
-			resetState();
-			parse(xml);
-			getContext = noopGetContext;
-			parseStop = false;
-			return returnError;
+		this.parse = function(e) {
+			if (typeof e != "string") throw c("required args <xml=string>");
+			if (C) throw c("parse during stream; call end() first");
+			return ie(), N(e), S = h, k = !1, O;
+		}, this.write = function(e) {
+			if (typeof e != "string") throw c("required args <xml=string>");
+			return C ||= (ie(), !0), O || (T = N(T + e, !0) || ""), this;
+		}, this.end = function() {
+			return C || ie(), C = !1, O || N(T), T = "", S = h, k = !1, O;
+		}, this.stop = function() {
+			k = !0;
 		};
-		/**
-		* Write the next chunk of a streamed xml string.
-		*
-		* Parse events are emitted for all complete tokens; an
-		* incomplete trailing token is buffered until the next
-		* `write` or, ultimately, reported as an error on `end`.
-		*
-		* @param  {string} xml
-		*
-		* @return {Parser} self
-		*/
-		this["write"] = function(xml) {
-			if (typeof xml !== "string") throw error("required args <xml=string>");
-			if (!streaming) {
-				resetState();
-				streaming = true;
+		function N(e) {
+			var c = arguments.length > 1 && arguments[1] !== void 0 && arguments[1], m = null, h = null, g, _ = 0, v = !1, y = !1, C = 0, T = 0, O, ie, N, P, F, ae, I, oe, se, ce = "", le = 0, ue;
+			function de(e, t) {
+				var n = e.indexOf(":");
+				if (n === -1) return e;
+				var r = A[e.substring(0, n)];
+				return r ? t === r ? e.substr(n + 1) : r + e.substr(n) : (M(l(e.substring(0, n))), null);
 			}
-			if (!returnError) leftoverXml = parse(leftoverXml + xml, true) || "";
-			return this;
-		};
-		/**
-		* Finish parsing a streamed xml string, i.e. signal that
-		* no more chunks will be written.
-		*
-		* @return {Error} returnError, if not thrown
-		*/
-		this["end"] = function() {
-			if (!streaming) resetState();
-			streaming = false;
-			if (!returnError) parse(leftoverXml);
-			leftoverXml = "";
-			getContext = noopGetContext;
-			parseStop = false;
-			return returnError;
-		};
-		/**
-		* Stop parsing.
-		*/
-		this["stop"] = function() {
-			parseStop = true;
-		};
-		/**
-		* Parse string, invoking configured listeners on element.
-		*
-		* Namespace and node stack state is shared across (streamed)
-		* invocations via the enclosing parser scope.
-		*
-		* Internal note: while `streaming`, an incomplete trailing token
-		* is not treated as an error but returned so `write` can buffer it
-		* and prepend it to the next chunk. This buffered remainder is an
-		* implementation detail of the streaming buffer, not a public API;
-		* outside of that case the return value is `undefined`.
-		*
-		* @param {string} xml
-		* @param {boolean} streaming
-		*
-		* @return {string|undefined} buffered remainder, streaming internal use only
-		*/
-		function parse(xml) {
-			var streaming = arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : false;
-			var elNameCache = null, elNameCacheMatrix = null;
-			var _nsMatrix, anonymousNsCount = 0, tagStart = false, tagEnd = false, i = 0, j = 0, x, y, q, w, v, xmlns, elementName, _elementName, elementProxy;
-			var attrsString = "", attrsStart = 0, cachedAttrs;
-			/**
-			* Normalize a namespaced attribute name against the current
-			* namespace matrix.
-			*
-			* @param {string} name
-			* @param {string|boolean} defaultAlias
-			*
-			* @return {string|null} normalized name, or `null` when the prefix
-			*                       has no namespace (a warning is emitted)
-			*/
-			function normalizeAttrName(name, defaultAlias) {
-				var w = name.indexOf(":");
-				if (w === -1) return name;
-				var nsName = nsMatrix[name.substring(0, w)];
-				if (!nsName) {
-					handleWarning(missingNamespaceForPrefix(name.substring(0, w)));
-					return null;
-				}
-				return defaultAlias === nsName ? name.substr(w + 1) : nsName + name.substr(w);
-			}
-			/**
-			* Parse attributes on demand and returns the parsed attributes.
-			*
-			* Return semantics: (1) `false` on attribute parse error,
-			* (2) object hash on extracted attrs.
-			*
-			* @return {boolean|Object}
-			*/
-			function getAttrs() {
-				if (cachedAttrs !== null) return cachedAttrs;
-				var nsUri, nsUriPrefix, defaultAlias = isNamespace && nsMatrix["xmlns"], attrList = isNamespace && maybeNS ? [] : null, i = attrsStart, s = attrsString, l = s.length, hasNewMatrix, newalias, value, alias, name, attrs = {}, seenAttrs = /* @__PURE__ */ new Set(), skipAttr, w, j;
-				parseAttr: for (; i < l; i++) {
-					skipAttr = false;
-					w = s.charCodeAt(i);
-					if (w === 32 || w < 14 && w > 8) continue;
-					if (w < 65 || w > 122 || w > 90 && w < 97) {
-						if (w !== 95 && w !== 58) {
-							handleWarning("illegal first char attribute name");
-							skipAttr = true;
-						}
-					}
-					for (j = i + 1; j < l; j++) {
-						w = s.charCodeAt(j);
-						if (w > 96 && w < 123 || w > 64 && w < 91 || w > 47 && w < 59 || w === 46 || w === 45 || w === 95) continue;
-						if (w === 32 || w < 14 && w > 8) {
-							handleWarning("missing attribute value");
-							i = j;
+			function fe() {
+				if (ue !== null) return ue;
+				var e, t, n = D && A.xmlns, r = D && E ? [] : null, i = le, a = ce, s = a.length, c, l, u, f, m, h = {}, g = /* @__PURE__ */ new Set(), v, y, b;
+				parseAttr: for (; i < s; i++) if (v = !1, y = a.charCodeAt(i), !(y === 32 || y < 14 && y > 8)) {
+					for ((y < 65 || y > 122 || y > 90 && y < 97) && y !== 95 && y !== 58 && (M("illegal first char attribute name"), v = !0), b = i + 1; b < s; b++) if (y = a.charCodeAt(b), !(y > 96 && y < 123 || y > 64 && y < 91 || y > 47 && y < 59 || y === 46 || y === 45 || y === 95)) {
+						if (y === 32 || y < 14 && y > 8) {
+							M("missing attribute value"), i = b;
 							continue parseAttr;
 						}
-						if (w === 61) break;
-						handleWarning("illegal attribute name char");
-						skipAttr = true;
+						if (y === 61) break;
+						M("illegal attribute name char"), v = !0;
 					}
-					name = s.substring(i, j);
-					if (name === "xmlns:xmlns") {
-						handleWarning("illegal declaration of xmlns");
-						skipAttr = true;
-					}
-					w = s.charCodeAt(j + 1);
-					if (w === 34) {
-						j = s.indexOf("\"", i = j + 2);
-						if (j === -1) {
-							j = s.indexOf("'", i);
-							if (j !== -1) {
-								handleWarning("attribute value quote missmatch");
-								skipAttr = true;
-							}
-						}
-					} else if (w === 39) {
-						j = s.indexOf("'", i = j + 2);
-						if (j === -1) {
-							j = s.indexOf("\"", i);
-							if (j !== -1) {
-								handleWarning("attribute value quote missmatch");
-								skipAttr = true;
-							}
-						}
-					} else {
-						handleWarning("missing attribute value quotes");
-						skipAttr = true;
-						for (j = j + 1; j < l; j++) {
-							w = s.charCodeAt(j + 1);
-							if (w === 32 || w < 14 && w > 8) break;
-						}
-					}
-					if (j === -1) {
-						handleWarning("missing closing quotes");
-						j = l;
-						skipAttr = true;
-					}
-					if (!skipAttr) value = s.substring(i, j);
-					i = j;
-					for (; j + 1 < l; j++) {
-						w = s.charCodeAt(j + 1);
-						if (w === 32 || w < 14 && w > 8) break;
-						if (i === j) {
-							handleWarning("illegal character after attribute end");
-							skipAttr = true;
-						}
-					}
-					i = j + 1;
-					if (skipAttr) continue parseAttr;
-					if (seenAttrs.has(name)) {
-						handleWarning("attribute <" + name + "> already defined");
+					if (m = a.substring(i, b), m === "xmlns:xmlns" && (M("illegal declaration of xmlns"), v = !0), y = a.charCodeAt(b + 1), y === 34) b = a.indexOf("\"", i = b + 2), b === -1 && (b = a.indexOf("'", i), b !== -1 && (M("attribute value quote missmatch"), v = !0));
+					else if (y === 39) b = a.indexOf("'", i = b + 2), b === -1 && (b = a.indexOf("\"", i), b !== -1 && (M("attribute value quote missmatch"), v = !0));
+					else for (M("missing attribute value quotes"), v = !0, b += 1; b < s && (y = a.charCodeAt(b + 1), !(y === 32 || y < 14 && y > 8)); b++);
+					for (b === -1 && (M("missing closing quotes"), b = s, v = !0), v || (u = a.substring(i, b)), i = b; b + 1 < s && (y = a.charCodeAt(b + 1), !(y === 32 || y < 14 && y > 8)); b++) i === b && (M("illegal character after attribute end"), v = !0);
+					if (i = b + 1, v) continue parseAttr;
+					if (g.has(m)) {
+						M("attribute <" + m + "> already defined");
 						continue;
 					}
-					seenAttrs.add(name);
-					if (!isNamespace) {
-						attrs[name] = value;
+					if (g.add(m), !D) {
+						h[m] = u;
 						continue;
 					}
-					if (maybeNS) {
-						newalias = name === "xmlns" ? "xmlns" : name.charCodeAt(0) === 120 && name.substr(0, 6) === "xmlns:" ? name.substr(6) : null;
-						if (newalias !== null) {
-							nsUri = decodeEntities(value);
-							nsUriPrefix = uriPrefix(newalias);
-							alias = nsUriToPrefix[nsUri];
-							if (!alias) {
-								if (newalias === "xmlns" || nsUriPrefix in nsMatrix && nsMatrix[nsUriPrefix] !== nsUri) do
-									alias = "ns" + anonymousNsCount++;
-								while (typeof nsMatrix[alias] !== "undefined");
-								else alias = newalias;
-								nsUriToPrefix[nsUri] = alias;
+					if (E) {
+						if (l = m === "xmlns" ? "xmlns" : m.charCodeAt(0) === 120 && m.substr(0, 6) === "xmlns:" ? m.substr(6) : null, l !== null) {
+							if (e = o(u), t = p(l), f = re[e], !f) {
+								if (l === "xmlns" || t in A && A[t] !== e) do
+									f = "ns" + _++;
+								while (A[f] !== void 0);
+								else f = l;
+								re[e] = f;
 							}
-							if (nsMatrix[newalias] !== alias) {
-								if (!hasNewMatrix) {
-									nsMatrix = cloneNsMatrix(nsMatrix);
-									hasNewMatrix = true;
-								}
-								nsMatrix[newalias] = alias;
-								if (newalias === "xmlns") {
-									nsMatrix[uriPrefix(alias)] = nsUri;
-									defaultAlias = alias;
-								}
-								nsMatrix[nsUriPrefix] = nsUri;
-							}
-							attrs[name] = value;
+							A[l] !== f && (c ||= (A = d(A), !0), A[l] = f, l === "xmlns" && (A[p(f)] = e, n = f), A[t] = e), h[m] = u;
 							continue;
 						}
-						attrList.push(name, value);
+						r.push(m, u);
 						continue;
 					}
-					name = normalizeAttrName(name, defaultAlias);
-					if (name === null) continue;
-					attrs[name] = value;
+					m = de(m, n), m !== null && (h[m] = u);
 				}
-				if (maybeNS) for (i = 0, l = attrList.length; i < l; i++) {
-					name = normalizeAttrName(attrList[i++], defaultAlias);
-					value = attrList[i];
-					if (name === null) continue;
-					attrs[name] = value;
-				}
-				return cachedAttrs = attrs;
+				if (E) for (i = 0, s = r.length; i < s; i++) m = de(r[i++], n), u = r[i], m !== null && (h[m] = u);
+				return ue = h;
 			}
-			/**
-			* Extract the parse context { line, column, part }
-			* from the current parser position.
-			*
-			* @return {Object} parse context
-			*/
-			function getParseContext() {
-				var splitsRe = /(\r\n|\r|\n)/g;
-				var line = 0;
-				var column = 0;
-				var startOfLine = 0;
-				var endOfLine = j;
-				var match;
-				var data;
-				while (i >= startOfLine) {
-					match = splitsRe.exec(xml);
-					if (!match) break;
-					endOfLine = match[0].length + match.index;
-					if (endOfLine > i) break;
-					line += 1;
-					startOfLine = endOfLine;
-				}
-				if (i == -1) {
-					column = endOfLine;
-					data = xml.substring(j);
-				} else if (j === 0) data = xml.substring(j, i);
-				else {
-					column = i - startOfLine;
-					data = j == -1 ? xml.substring(i) : xml.substring(i, j + 1);
-				}
-				return {
-					"data": data,
-					"line": line,
-					"column": column
+			function pe() {
+				for (var t = /(\r\n|\r|\n)/g, n = 0, r = 0, i = 0, a = T, o, s; C >= i && (o = t.exec(e), !(!o || (a = o[0].length + o.index, a > C)));) n += 1, i = a;
+				return C == -1 ? (r = a, s = e.substring(T)) : T === 0 ? s = e.substring(T, C) : (r = C - i, s = T == -1 ? e.substring(C) : e.substring(C, T + 1)), {
+					data: s,
+					line: n,
+					column: r
 				};
 			}
-			getContext = getParseContext;
-			if (proxy) elementProxy = Object.create({}, {
-				"name": getter(function() {
-					return elementName;
+			for (S = pe, t && (se = Object.create({}, {
+				name: u(function() {
+					return I;
 				}),
-				"originalName": getter(function() {
-					return _elementName;
+				originalName: u(function() {
+					return oe;
 				}),
-				"attrs": getter(getAttrs),
-				"ns": getter(function() {
-					return nsMatrix;
+				attrs: u(fe),
+				ns: u(function() {
+					return A;
 				})
-			});
-			while (j !== -1) {
-				if (xml.charCodeAt(j) === 60) i = j;
-				else i = xml.indexOf("<", j);
-				if (i === -1) {
-					if (streaming) return xml.substring(j);
-					if (nodeStack.length) return handleError("unexpected end of file");
-					if (!rootTagFound) return handleError("missing start tag");
-					if (j < xml.length) {
-						if (xml.substring(j).trim()) handleWarning(NON_WHITESPACE_OUTSIDE_ROOT_NODE);
-					}
+			})); T !== -1;) {
+				if (C = e.charCodeAt(T) === 60 ? T : e.indexOf("<", T), C === -1) {
+					if (c) return e.substring(T);
+					if (ne.length) return j("unexpected end of file");
+					if (!w) return j("missing start tag");
+					T < e.length && e.substring(T).trim() && M(s);
 					return;
 				}
-				if (!rootTagFound) rootTagFound = true;
-				if (j !== i) {
-					if (nodeStack.length) {
-						if (onText) {
-							onText(xml.substring(j, i), decodeEntities, getContext);
-							if (parseStop) return;
-						}
-					} else if (xml.substring(j, i).trim()) {
-						handleWarning(NON_WHITESPACE_OUTSIDE_ROOT_NODE);
-						if (parseStop) return;
-					}
+				if (w ||= !0, T !== C) {
+					if (ne.length) {
+						if (n && (n(e.substring(T, C), o, S), k)) return;
+					} else if (e.substring(T, C).trim() && (M(s), k)) return;
 				}
-				w = xml.charCodeAt(i + 1);
-				if (w === 33) {
-					q = xml.charCodeAt(i + 2);
-					if (q === 91 && xml.substr(i + 3, 6) === "CDATA[") {
-						j = xml.indexOf("]]>", i);
-						if (j === -1) {
-							if (streaming) return xml.substring(i);
-							return handleError("unclosed cdata");
-						}
-						if (onCDATA) {
-							onCDATA(xml.substring(i + 9, j), getContext);
-							if (parseStop) return;
-						}
-						j += 3;
+				if (P = e.charCodeAt(C + 1), P === 33) {
+					if (N = e.charCodeAt(C + 2), N === 91 && e.substr(C + 3, 6) === "CDATA[") {
+						if (T = e.indexOf("]]>", C), T === -1) return c ? e.substring(C) : j("unclosed cdata");
+						if (a && (a(e.substring(C + 9, T), S), k)) return;
+						T += 3;
 						continue;
 					}
-					if (q === 45 && xml.charCodeAt(i + 3) === 45) {
-						j = xml.indexOf("-->", i);
-						if (j === -1) {
-							if (streaming) return xml.substring(i);
-							return handleError("unclosed comment");
-						}
-						if (onComment) {
-							onComment(xml.substring(i + 4, j), decodeEntities, getContext);
-							if (parseStop) return;
-						}
-						j += 3;
+					if (N === 45 && e.charCodeAt(C + 3) === 45) {
+						if (T = e.indexOf("-->", C), T === -1) return c ? e.substring(C) : j("unclosed comment");
+						if (b && (b(e.substring(C + 4, T), o, S), k)) return;
+						T += 3;
 						continue;
 					}
 				}
-				if (w === 63) {
-					j = xml.indexOf("?>", i);
-					if (j === -1) {
-						if (streaming) return xml.substring(i);
-						return handleError("unclosed question");
-					}
-					if (onQuestion) {
-						onQuestion(xml.substring(i, j + 2), getContext);
-						if (parseStop) return;
-					}
-					j += 2;
+				if (P === 63) {
+					if (T = e.indexOf("?>", C), T === -1) return c ? e.substring(C) : j("unclosed question");
+					if (x && (x(e.substring(C, T + 2), S), k)) return;
+					T += 2;
 					continue;
 				}
-				for (x = i + 1;; x++) {
-					v = xml.charCodeAt(x);
-					if (isNaN(v)) {
-						if (streaming) return xml.substring(i);
-						j = -1;
-						return handleError("unclosed tag");
-					}
-					if (v === 34) {
-						q = xml.indexOf("\"", x + 1);
-						x = q !== -1 ? q : x;
-					} else if (v === 39) {
-						q = xml.indexOf("'", x + 1);
-						x = q !== -1 ? q : x;
-					} else if (v === 62) {
-						j = x;
+				for (O = C + 1;; O++) {
+					if (F = e.charCodeAt(O), isNaN(F)) return c ? e.substring(C) : (T = -1, j("unclosed tag"));
+					if (F === 34) N = e.indexOf("\"", O + 1), O = N === -1 ? O : N;
+					else if (F === 39) N = e.indexOf("'", O + 1), O = N === -1 ? O : N;
+					else if (F === 62) {
+						T = O;
 						break;
 					}
 				}
-				if (w === 33) {
-					if (onAttention) {
-						onAttention(xml.substring(i, j + 1), decodeEntities, getContext);
-						if (parseStop) return;
-					}
-					j += 1;
+				if (P === 33) {
+					if (ee && (ee(e.substring(C, T + 1), o, S), k)) return;
+					T += 1;
 					continue;
 				}
-				cachedAttrs = {};
-				if (w === 47) {
-					tagStart = false;
-					tagEnd = true;
-					if (!nodeStack.length) return handleError("missing open tag");
-					x = elementName = nodeStack.pop();
-					q = i + 2 + x.length;
-					if (xml.substring(i + 2, q) !== x) return handleError("closing tag mismatch");
-					for (; q < j; q++) {
-						w = xml.charCodeAt(q);
-						if (w === 32 || w > 8 && w < 14) continue;
-						return handleError("close tag");
-					}
+				if (ue = {}, P === 47) {
+					if (v = !1, y = !0, !ne.length) return j("missing open tag");
+					if (O = I = ne.pop(), N = C + 2 + O.length, e.substring(C + 2, N) !== O) return j("closing tag mismatch");
+					for (; N < T; N++) if (P = e.charCodeAt(N), !(P === 32 || P > 8 && P < 14)) return j("close tag");
 				} else {
-					if (xml.charCodeAt(j - 1) === 47) {
-						x = elementName = xml.substring(i + 1, j - 1);
-						tagStart = true;
-						tagEnd = true;
-					} else {
-						x = elementName = xml.substring(i + 1, j);
-						tagStart = true;
-						tagEnd = false;
-					}
-					if (!(w > 96 && w < 123 || w > 64 && w < 91 || w === 95 || w === 58)) return handleError("illegal first char nodeName");
-					for (q = 1, y = x.length; q < y; q++) {
-						w = x.charCodeAt(q);
-						if (w > 96 && w < 123 || w > 64 && w < 91 || w > 47 && w < 59 || w === 45 || w === 95 || w == 46) continue;
-						if (w === 32 || w < 14 && w > 8) {
-							elementName = x.substring(0, q);
-							cachedAttrs = null;
+					if (e.charCodeAt(T - 1) === 47 ? (O = I = e.substring(C + 1, T - 1), v = !0, y = !0) : (O = I = e.substring(C + 1, T), v = !0, y = !1), !(P > 96 && P < 123 || P > 64 && P < 91 || P === 95 || P === 58)) return j("illegal first char nodeName");
+					for (N = 1, ie = O.length; N < ie; N++) if (P = O.charCodeAt(N), !(P > 96 && P < 123 || P > 64 && P < 91 || P > 47 && P < 59 || P === 45 || P === 95 || P == 46)) {
+						if (P === 32 || P < 14 && P > 8) {
+							I = O.substring(0, N), ue = null;
 							break;
 						}
-						return handleError("invalid nodeName");
+						return j("invalid nodeName");
 					}
-					if (!tagEnd) nodeStack.push(elementName);
+					y || ne.push(I);
 				}
-				if (isNamespace) {
-					_nsMatrix = nsMatrix;
-					if (tagStart) {
-						if (!tagEnd) nsMatrixStack.push(_nsMatrix);
-						if (cachedAttrs === null) {
-							if (maybeNS = x.indexOf("xmlns", q) !== -1) {
-								attrsStart = q;
-								attrsString = x;
-								getAttrs();
-								maybeNS = false;
-							}
-						}
-					}
-					_elementName = elementName;
-					if (elNameCacheMatrix !== nsMatrix) {
-						elNameCache = nsMatrix[NAME_CACHE];
-						if (elNameCache === void 0) elNameCache = nsMatrix[NAME_CACHE] = {};
-						elNameCacheMatrix = nsMatrix;
-					}
-					var _cachedName = elNameCache[elementName];
-					if (_cachedName !== void 0) elementName = _cachedName;
+				if (D) {
+					g = A, v && (y || te.push(g), ue === null && (E = O.indexOf("xmlns", N) !== -1) && (le = N, ce = O, fe(), E = !1)), oe = I, h !== A && (m = A[f], m === void 0 && (m = A[f] = {}), h = A);
+					var me = m[I];
+					if (me !== void 0) I = me;
 					else {
-						w = elementName.indexOf(":");
-						if (w !== -1) {
-							xmlns = nsMatrix[elementName.substring(0, w)];
-							if (!xmlns) return handleError("missing namespace on <" + _elementName + ">");
-							elementName = elementName.substr(w + 1);
-						} else xmlns = nsMatrix["xmlns"];
-						if (xmlns) elementName = xmlns + ":" + elementName;
-						elNameCache[_elementName] = elementName;
+						if (P = I.indexOf(":"), P !== -1) {
+							if (ae = A[I.substring(0, P)], !ae) return j("missing namespace on <" + oe + ">");
+							I = I.substr(P + 1);
+						} else ae = A.xmlns;
+						ae && (I = ae + ":" + I), m[oe] = I;
 					}
 				}
-				if (tagStart) {
-					attrsStart = q;
-					attrsString = x;
-					if (onOpenTag) {
-						if (proxy) onOpenTag(elementProxy, decodeEntities, tagEnd, getContext);
-						else onOpenTag(elementName, getAttrs, decodeEntities, tagEnd, getContext);
-						if (parseStop) return;
-					}
+				if (v && (le = N, ce = O, r && (t ? r(se, o, y, S) : r(I, fe, o, y, S), k))) return;
+				if (y) {
+					if (i && (i(t ? se : I, o, v, S), k)) return;
+					D && (A = v ? g : te.pop());
 				}
-				if (tagEnd) {
-					if (onCloseTag) {
-						onCloseTag(proxy ? elementProxy : elementName, decodeEntities, tagStart, getContext);
-						if (parseStop) return;
-					}
-					if (isNamespace) {
-						if (!tagStart) nsMatrix = nsMatrixStack.pop();
-						else nsMatrix = _nsMatrix;
-					}
-				}
-				j += 1;
+				T += 1;
 			}
 		}
 	}
-	return new Parser(options);
+	return new _(e);
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xml/parseXmlStream.saxen.js
-/**
-* Parses XML markup in a streaming fashion by calling the supplied callback functions as the XML markup is being input.
-* @param {any} state — The initial `state`. This `state` will supposedly be modified by the callback functions as the XML is being parsed.
-* @param {function} [onOpenTag]
-* @param {function} [onCloseTag]
-* @param {function} [onText]
-* @returns {object} An object with properties: `promise`, `write(string)`, `end()`. The `promise` resolves with nothing.
-*/
-function parseXmlStream(state, onOpenTag, onCloseTag, onText) {
-	var errored = false;
-	var mustNotHaveErrored = function mustNotHaveErrored() {
-		if (errored) throw new Error("Errored");
-	};
-	var resolvePromise;
-	var parser = new Parser_();
+function ws(e, t, n, r) {
+	var i = !1, a = function() {
+		if (i) throw Error("Errored");
+	}, o, s = new Cs();
 	return {
-		promise: new Promise(function(resolve, reject) {
-			resolvePromise = resolve;
-			var onerror = function onerror(error) {
-				errored = true;
-				throw error;
-			};
-			var ontext = function ontext(text, decodeEntities) {
-				if (onText) onText(decodeEntities(text), state);
-			};
-			var onopentag = function onopentag(elementName, getAttributes, decodeEntities, selfClosing, getContext) {
-				if (onOpenTag) {
-					var attributes = getAttributes();
-					for (var name in attributes) attributes[trimXmlnsPrefix(name, true)] = decodeEntities(attributes[name]);
-					onOpenTag(trimXmlnsPrefix(elementName), attributes, state);
+		promise: new Promise(function(a, c) {
+			o = a, s.on("error", function(e) {
+				throw i = !0, e;
+			}), s.on("text", function(t, n) {
+				r && r(n(t), e);
+			}), s.on("openTag", function(n, r, i, a, o) {
+				if (t) {
+					var s = r();
+					for (var c in s) s[Ts(c, !0)] = i(s[c]);
+					t(Ts(n), s, e);
 				}
-			};
-			var onclosetag = function onclosetag(elementName) {
-				if (onCloseTag) onCloseTag(trimXmlnsPrefix(elementName), state);
-			};
-			parser.on("error", onerror);
-			parser.on("text", ontext);
-			parser.on("openTag", onopentag);
-			parser.on("closeTag", onclosetag);
+			}), s.on("closeTag", function(t) {
+				n && n(Ts(t), e);
+			});
 		}),
-		write: function write(xml) {
-			mustNotHaveErrored();
-			parser.write(xml);
+		write: function(e) {
+			a(), s.write(e);
 		},
-		end: function end() {
-			mustNotHaveErrored();
-			parser.end();
-			resolvePromise();
+		end: function() {
+			a(), s.end(), o();
 		}
 	};
 }
-function trimXmlnsPrefix(string, isAttributeName) {
-	var i = 0;
-	while (i < string.length) {
-		if (string[i] === ":") {
-			if (isAttributeName && i === 5 && string.slice(0, 5) === "xmlns") {} else return string.slice(i + 1);
-		}
-		i++;
+function Ts(e, t) {
+	for (var n = 0; n < e.length;) {
+		if (e[n] === ":" && !(t && n === 5 && e.slice(0, 5) === "xmlns")) return e.slice(n + 1);
+		n++;
 	}
-	return string;
+	return e;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/InvalidSpreadsheetError.js
-function _typeof$7(o) {
+function Es(e) {
 	"@babel/helpers - typeof";
-	return _typeof$7 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$7(o);
+	return Es = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, Es(e);
 }
-function _defineProperties$4(target, props) {
-	for (var i = 0; i < props.length; i++) {
-		var descriptor = props[i];
-		descriptor.enumerable = descriptor.enumerable || false;
-		descriptor.configurable = true;
-		if ("value" in descriptor) descriptor.writable = true;
-		Object.defineProperty(target, _toPropertyKey$6(descriptor.key), descriptor);
+function Ds(e, t) {
+	for (var n = 0; n < t.length; n++) {
+		var r = t[n];
+		r.enumerable = r.enumerable || !1, r.configurable = !0, "value" in r && (r.writable = !0), Object.defineProperty(e, ks(r.key), r);
 	}
 }
-function _createClass$4(Constructor, protoProps, staticProps) {
-	if (protoProps) _defineProperties$4(Constructor.prototype, protoProps);
-	if (staticProps) _defineProperties$4(Constructor, staticProps);
-	Object.defineProperty(Constructor, "prototype", { writable: false });
-	return Constructor;
+function Os(e, t, n) {
+	return t && Ds(e.prototype, t), n && Ds(e, n), Object.defineProperty(e, "prototype", { writable: !1 }), e;
 }
-function _toPropertyKey$6(arg) {
-	var key = _toPrimitive$6(arg, "string");
-	return _typeof$7(key) === "symbol" ? key : String(key);
+function ks(e) {
+	var t = As(e, "string");
+	return Es(t) === "symbol" ? t : String(t);
 }
-function _toPrimitive$6(input, hint) {
-	if (_typeof$7(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$7(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function As(e, t) {
+	if (Es(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (Es(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return (hint === "string" ? String : Number)(input);
+	return (t === "string" ? String : Number)(e);
 }
-function _classCallCheck$4(instance, Constructor) {
-	if (!(instance instanceof Constructor)) throw new TypeError("Cannot call a class as a function");
+function js(e, t) {
+	if (!(e instanceof t)) throw TypeError("Cannot call a class as a function");
 }
-function _inherits$4(subClass, superClass) {
-	if (typeof superClass !== "function" && superClass !== null) throw new TypeError("Super expression must either be null or a function");
-	subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: {
-		value: subClass,
-		writable: true,
-		configurable: true
-	} });
-	Object.defineProperty(subClass, "prototype", { writable: false });
-	if (superClass) _setPrototypeOf$4(subClass, superClass);
+function Ms(e, t) {
+	if (typeof t != "function" && t !== null) throw TypeError("Super expression must either be null or a function");
+	e.prototype = Object.create(t && t.prototype, { constructor: {
+		value: e,
+		writable: !0,
+		configurable: !0
+	} }), Object.defineProperty(e, "prototype", { writable: !1 }), t && Bs(e, t);
 }
-function _createSuper$4(Derived) {
-	var hasNativeReflectConstruct = _isNativeReflectConstruct$4();
-	return function _createSuperInternal() {
-		var Super = _getPrototypeOf$4(Derived), result;
-		if (hasNativeReflectConstruct) {
-			var NewTarget = _getPrototypeOf$4(this).constructor;
-			result = Reflect.construct(Super, arguments, NewTarget);
-		} else result = Super.apply(this, arguments);
-		return _possibleConstructorReturn$4(this, result);
+function Ns(e) {
+	var t = Rs();
+	return function() {
+		var n = Vs(e), r;
+		if (t) {
+			var i = Vs(this).constructor;
+			r = Reflect.construct(n, arguments, i);
+		} else r = n.apply(this, arguments);
+		return Ps(this, r);
 	};
 }
-function _possibleConstructorReturn$4(self, call) {
-	if (call && (_typeof$7(call) === "object" || typeof call === "function")) return call;
-	else if (call !== void 0) throw new TypeError("Derived constructors may only return object or undefined");
-	return _assertThisInitialized$4(self);
+function Ps(e, t) {
+	if (t && (Es(t) === "object" || typeof t == "function")) return t;
+	if (t !== void 0) throw TypeError("Derived constructors may only return object or undefined");
+	return Fs(e);
 }
-function _assertThisInitialized$4(self) {
-	if (self === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
-	return self;
+function Fs(e) {
+	if (e === void 0) throw ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return e;
 }
-function _wrapNativeSuper$3(Class) {
-	var _cache = typeof Map === "function" ? /* @__PURE__ */ new Map() : void 0;
-	_wrapNativeSuper$3 = function _wrapNativeSuper(Class) {
-		if (Class === null || !_isNativeFunction$3(Class)) return Class;
-		if (typeof Class !== "function") throw new TypeError("Super expression must either be null or a function");
-		if (typeof _cache !== "undefined") {
-			if (_cache.has(Class)) return _cache.get(Class);
-			_cache.set(Class, Wrapper);
+function Is(e) {
+	var t = typeof Map == "function" ? /* @__PURE__ */ new Map() : void 0;
+	return Is = function(e) {
+		if (e === null || !zs(e)) return e;
+		if (typeof e != "function") throw TypeError("Super expression must either be null or a function");
+		if (t !== void 0) {
+			if (t.has(e)) return t.get(e);
+			t.set(e, n);
 		}
-		function Wrapper() {
-			return _construct$3(Class, arguments, _getPrototypeOf$4(this).constructor);
+		function n() {
+			return Ls(e, arguments, Vs(this).constructor);
 		}
-		Wrapper.prototype = Object.create(Class.prototype, { constructor: {
-			value: Wrapper,
-			enumerable: false,
-			writable: true,
-			configurable: true
-		} });
-		return _setPrototypeOf$4(Wrapper, Class);
-	};
-	return _wrapNativeSuper$3(Class);
+		return n.prototype = Object.create(e.prototype, { constructor: {
+			value: n,
+			enumerable: !1,
+			writable: !0,
+			configurable: !0
+		} }), Bs(n, e);
+	}, Is(e);
 }
-function _construct$3(Parent, args, Class) {
-	if (_isNativeReflectConstruct$4()) _construct$3 = Reflect.construct.bind();
-	else _construct$3 = function _construct(Parent, args, Class) {
-		var a = [null];
-		a.push.apply(a, args);
-		var instance = new (Function.bind.apply(Parent, a))();
-		if (Class) _setPrototypeOf$4(instance, Class.prototype);
-		return instance;
-	};
-	return _construct$3.apply(null, arguments);
+function Ls(e, t, n) {
+	return Ls = Rs() ? Reflect.construct.bind() : function(e, t, n) {
+		var r = [null];
+		r.push.apply(r, t);
+		var i = new (Function.bind.apply(e, r))();
+		return n && Bs(i, n.prototype), i;
+	}, Ls.apply(null, arguments);
 }
-function _isNativeReflectConstruct$4() {
-	if (typeof Reflect === "undefined" || !Reflect.construct) return false;
-	if (Reflect.construct.sham) return false;
-	if (typeof Proxy === "function") return true;
+function Rs() {
+	if (typeof Reflect > "u" || !Reflect.construct || Reflect.construct.sham) return !1;
+	if (typeof Proxy == "function") return !0;
 	try {
-		Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		return true;
-	} catch (e) {
-		return false;
+		return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), !0;
+	} catch {
+		return !1;
 	}
 }
-function _isNativeFunction$3(fn) {
-	return Function.toString.call(fn).indexOf("[native code]") !== -1;
+function zs(e) {
+	return Function.toString.call(e).indexOf("[native code]") !== -1;
 }
-function _setPrototypeOf$4(o, p) {
-	_setPrototypeOf$4 = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function _setPrototypeOf(o, p) {
-		o.__proto__ = p;
-		return o;
-	};
-	return _setPrototypeOf$4(o, p);
+function Bs(e, t) {
+	return Bs = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function(e, t) {
+		return e.__proto__ = t, e;
+	}, Bs(e, t);
 }
-function _getPrototypeOf$4(o) {
-	_getPrototypeOf$4 = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function _getPrototypeOf(o) {
-		return o.__proto__ || Object.getPrototypeOf(o);
-	};
-	return _getPrototypeOf$4(o);
+function Vs(e) {
+	return Vs = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function(e) {
+		return e.__proto__ || Object.getPrototypeOf(e);
+	}, Vs(e);
 }
-var InvalidSpreadsheetError = /*#__PURE__*/ function(_Error) {
-	_inherits$4(InvalidSpreadsheetError, _Error);
-	var _super = _createSuper$4(InvalidSpreadsheetError);
-	function InvalidSpreadsheetError(message) {
-		var _this;
-		_classCallCheck$4(this, InvalidSpreadsheetError);
-		_this = _super.call(this, message);
-		_this.name = "InvalidSpreadsheetError";
-		return _this;
+var Hs = /*#__PURE__*/ function(e) {
+	Ms(n, e);
+	var t = Ns(n);
+	function n(e) {
+		var r;
+		return js(this, n), r = t.call(this, e), r.name = "InvalidSpreadsheetError", r;
 	}
-	return _createClass$4(InvalidSpreadsheetError);
-}(/*#__PURE__*/ _wrapNativeSuper$3(Error));
+	return Os(n);
+}(/*#__PURE__*/ Is(Error));
 //#endregion
 //#region node_modules/read-excel-file/modules/xml/parseXml.js
-/**
-* Parses XML markup by calling the supplied callback functions.
-* @param {string} xml
-* @param {any} state — The initial `state`. This `state` will supposedly be modified by the callback functions as the XML is being parsed.
-* @param {function} [onOpenTag]
-* @param {function} [onCloseTag]
-* @param {function} [onText]
-* @param {function} [onProgress] — If defined, will be called every time it finishes parsing yet another chunk of XML.
-* @returns {Promise<void>} Returns a `Promise` that resolves to nothing. Inspect the passed `state` argument for changes.
-*/
-function parseXml(xml, state, onOpenTag, onCloseTag, onText, onProgress) {
-	var parser = parseXmlStream(state, onOpenTag, onCloseTag, onText);
-	if (onProgress) parseXmlInChunks(parser, xml, onProgress);
-	else {
-		parser.write(xml);
-		parser.end();
-	}
-	return parser.promise.then(function(result) {
-		return result;
-	}, function(error) {
-		var spreadsheetError = new InvalidSpreadsheetError(error.message);
-		spreadsheetError.stack = error.stack;
-		spreadsheetError.cause = error;
-		throw spreadsheetError;
+function Us(e, t, n, r, i, a) {
+	var o = ws(t, n, r, i);
+	return a ? s(o, e, a) : (o.write(e), o.end()), o.promise.then(function(e) {
+		return e;
+	}, function(e) {
+		var t = new Hs(e.message);
+		throw t.stack = e.stack, t.cause = e, t;
 	});
-	/**
-	* Parses XML in chunks.
-	* @param {object} parser — An object returned from `parseXmlStream()` function.
-	* @param {string} xml
-	* @param {function} [onProgress] — Will be called after yet another chunk of XML has been parsed.
-	* @param {boolean} [nonBlocking] — If `true` is passed then it won't block the current thread while parsing. Otherwise, it will block the current thread until all the XML is parsed.
-	*/
-	function parseXmlInChunks(parser, xml, onProgress, nonBlocking) {
-		var MAX_CHUNK_PROCESSING_TIME = 7;
-		var INITIAL_CHUNK_SIZE = 65536;
-		var chunksCount = 0;
-		var chunkSize = INITIAL_CHUNK_SIZE;
-		/**
-		* Parses next chunk of XML.
-		* @returns {boolean} Returns `true` if there're more chunks to write.
-		*/
-		var parseNextChunk = function parseNextChunk() {
-			chunksCount++;
-			var startedAt = Date.now();
-			if (xml.length > chunkSize) {
-				parser.write(xml.slice(0, chunkSize));
-				if (onProgress) onProgress(false);
-				xml = xml.slice(chunkSize);
-				var chunkProcessingTime = Date.now() - startedAt;
-				if (chunkProcessingTime < MAX_CHUNK_PROCESSING_TIME * .5) chunkSize *= 2;
-				else if (chunkProcessingTime > MAX_CHUNK_PROCESSING_TIME) chunkSize /= 2;
-				return true;
-			} else {
-				parser.write(xml);
-				parser.end();
-				if (onProgress) onProgress(true);
-				return false;
+	function s(e, t, n, r) {
+		var i = 65536, a = 0, o = i, s = function() {
+			a++;
+			var r = Date.now();
+			if (t.length > o) {
+				e.write(t.slice(0, o)), n && n(!1), t = t.slice(o);
+				var i = Date.now() - r;
+				return i < 3.5 ? o *= 2 : i > 7 && (o /= 2), !0;
 			}
+			return e.write(t), e.end(), n && n(!0), !1;
 		};
-		(function loop() {
-			if (parseNextChunk()) {
-				if (nonBlocking) {
-					if (typeof setImmediate !== "undefined") setImmediate(loop);
-					else setTimeout(loop, 0);
-				} else loop();
-			}
+		(function e() {
+			s() && (r ? typeof setImmediate < "u" ? setImmediate(e) : setTimeout(e, 0) : e());
 		})();
 	}
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/ZipFileError.js
-var ZipFileError = class extends Error {
-	constructor(code, message) {
-		super(message || code);
-		this.code = code;
+var Ws = class extends Error {
+	constructor(e, t) {
+		super(t || e), this.code = e;
 	}
 };
-function createZipFileError(error) {
-	const zipFileError = new ZipFileError(error.code, error.message);
-	if (error.stack) zipFileError.stack = error.stack;
-	Error.captureStackTrace(zipFileError, createZipFileError);
-	zipFileError.cause = error;
-	return zipFileError;
+function Gs(e) {
+	let t = new Ws(e.code, e.message);
+	return e.stack && (t.stack = e.stack), Error.captureStackTrace(t, Gs), t.cause = e, t;
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/PullStream.js
-var FUNCTION_STRING = "function";
-var PullStreamConstructor = function() {
+var Ks = "function", qs = function() {
 	this.buffer = Buffer.from("");
-	const self = this;
-	self.on("finish", function() {
-		self.finished = true;
-		self.emit("chunk", false);
+	let e = this;
+	e.on("finish", function() {
+		e.finished = !0, e.emit("chunk", !1);
 	});
-};
-var _write = function(chunk, e, cb) {
-	this.buffer = Buffer.concat([this.buffer, chunk]);
-	this.cb = cb;
-	this.emit("chunk");
-};
-var stream = function(eof, includeEof) {
-	const p = new PassThrough();
-	let done;
-	const self = this;
-	function cb() {
-		if (typeof self.cb === FUNCTION_STRING) {
-			const callback = self.cb;
-			self.cb = void 0;
-			return callback();
+}, Js = function(e, t, n) {
+	this.buffer = Buffer.concat([this.buffer, e]), this.cb = n, this.emit("chunk");
+}, Ys = function(e, t) {
+	let n = new A(), r, i = this;
+	function a() {
+		if (typeof i.cb === Ks) {
+			let e = i.cb;
+			return i.cb = void 0, e();
 		}
 	}
-	function pull() {
-		let packet;
-		if (self.buffer && self.buffer.length) {
-			if (typeof eof === "number") {
-				packet = self.buffer.slice(0, eof);
-				self.buffer = self.buffer.slice(eof);
-				eof -= packet.length;
-				done = done || !eof;
-			} else {
-				let match = self.buffer.indexOf(eof);
-				if (match !== -1) {
-					self.match = match;
-					if (includeEof) match = match + eof.length;
-					packet = self.buffer.slice(0, match);
-					self.buffer = self.buffer.slice(match);
-					done = true;
-				} else {
-					const len = self.buffer.length - eof.length;
-					if (len <= 0) cb();
-					else {
-						packet = self.buffer.slice(0, len);
-						self.buffer = self.buffer.slice(len);
-					}
+	function o() {
+		let s;
+		if (i.buffer && i.buffer.length) {
+			if (typeof e == "number") s = i.buffer.slice(0, e), i.buffer = i.buffer.slice(e), e -= s.length, r ||= !e;
+			else {
+				let n = i.buffer.indexOf(e);
+				if (n !== -1) i.match = n, t && (n += e.length), s = i.buffer.slice(0, n), i.buffer = i.buffer.slice(n), r = !0;
+				else {
+					let t = i.buffer.length - e.length;
+					t <= 0 ? a() : (s = i.buffer.slice(0, t), i.buffer = i.buffer.slice(t));
 				}
 			}
-			if (packet) p.write(packet, function() {
-				if (self.buffer.length === 0 || eof.length && self.buffer.length <= eof.length) cb();
+			s && n.write(s, function() {
+				(i.buffer.length === 0 || e.length && i.buffer.length <= e.length) && a();
 			});
 		}
-		if (!done) {
-			if (self.finished) {
-				self.removeListener("chunk", pull);
-				self.emit("error", new ZipFileError("FILE_ENDED"));
-				return;
-			}
-		} else {
-			self.removeListener("chunk", pull);
-			p.end();
+		if (r) i.removeListener("chunk", o), n.end();
+		else if (i.finished) {
+			i.removeListener("chunk", o), i.emit("error", new Ws("FILE_ENDED"));
+			return;
 		}
 	}
-	self.on("chunk", pull);
-	pull();
-	return p;
-};
-var pull = function(eof, includeEof) {
-	if (eof === 0) return Promise.resolve("");
-	if (!isNaN(eof) && this.buffer.length > eof) {
-		const data = this.buffer.slice(0, eof);
-		this.buffer = this.buffer.slice(eof);
-		return Promise.resolve(data);
+	return i.on("chunk", o), o(), n;
+}, Xs = function(e, t) {
+	if (e === 0) return Promise.resolve("");
+	if (!isNaN(e) && this.buffer.length > e) {
+		let t = this.buffer.slice(0, e);
+		return this.buffer = this.buffer.slice(e), Promise.resolve(t);
 	}
-	let buffer = Buffer.from("");
-	const self = this;
-	const concatStream = new Transform({ transform });
-	function transform(d, e, cb) {
-		buffer = Buffer.concat([buffer, d]);
-		cb();
+	let n = Buffer.from(""), r = this, i = new ne({ transform: a });
+	function a(e, t, r) {
+		n = Buffer.concat([n, e]), r();
 	}
-	let rejectHandler;
-	let pullStreamRejectHandler;
-	return new Promise(function(resolve, reject) {
-		rejectHandler = reject;
-		pullStreamRejectHandler = function(e) {
-			self.__emittedError = e;
-			reject(e);
-		};
-		if (self.finished) return reject(new ZipFileError("FILE_ENDED"));
-		self.once("error", pullStreamRejectHandler);
-		self.stream(eof, includeEof).on("error", reject).pipe(concatStream).on("finish", function() {
-			resolve(buffer);
-		}).on("error", reject);
+	let o, s;
+	return new Promise(function(a, c) {
+		if (o = c, s = function(e) {
+			r.__emittedError = e, c(e);
+		}, r.finished) return c(new Ws("FILE_ENDED"));
+		r.once("error", s), r.stream(e, t).on("error", c).pipe(i).on("finish", function() {
+			a(n);
+		}).on("error", c);
 	}).finally(function() {
-		self.removeListener("error", rejectHandler);
-		self.removeListener("error", pullStreamRejectHandler);
+		r.removeListener("error", o), r.removeListener("error", s);
 	});
-};
-var PullStream = class extends Duplex {
+}, Zs = class extends te {
 	constructor() {
 		super({
-			decodeStrings: false,
-			objectMode: true
-		});
-		PullStreamConstructor.call(this);
+			decodeStrings: !1,
+			objectMode: !0
+		}), qs.call(this);
 	}
-	_write(chunk, e, cb) {
-		return _write.call(this, chunk, e, cb);
+	_write(e, t, n) {
+		return Js.call(this, e, t, n);
 	}
-	stream(eof, includeEof) {
-		return stream.call(this, eof, includeEof);
+	stream(e, t) {
+		return Ys.call(this, e, t);
 	}
-	pull(eof, includeEof) {
-		return pull.call(this, eof, includeEof);
+	pull(e, t) {
+		return Xs.call(this, e, t);
 	}
 	_read() {}
-};
-//#endregion
-//#region node_modules/unzipper-esm/lib/NoopStream.js
-var NoopStream = class extends Transform {
-	_transform(d, e, cb) {
-		cb();
+}, Qs = class extends ne {
+	_transform(e, t, n) {
+		n();
 	}
 };
 //#endregion
 //#region node_modules/unzipper-esm/lib/BufferStream.js
-/**
-* Reads an entry as a `Buffer`.
-* @param {*} entry
-* @returns {Promise<Buffer>}
-*/
-function readAsBuffer(entry) {
-	return new Promise(function(resolve, reject) {
-		const chunks = [];
-		const bufferStream = new Transform({ transform }).on("finish", function() {
-			resolve(Buffer.concat(chunks));
-		}).on("error", reject);
-		function transform(d, e, cb) {
-			chunks.push(d);
-			cb();
+function $s(e) {
+	return new Promise(function(t, n) {
+		let r = [], i = new ne({ transform: a }).on("finish", function() {
+			t(Buffer.concat(r));
+		}).on("error", n);
+		function a(e, t, n) {
+			r.push(e), n();
 		}
-		entry.on("error", reject).pipe(bufferStream);
+		e.on("error", n).pipe(i);
 	});
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/parseBuffer.js
-function parseUIntLE(buffer, offset, size) {
-	let result;
-	switch (size) {
+function ec(e, t, n) {
+	let r;
+	switch (n) {
 		case 1:
-			result = buffer.readUInt8(offset);
+			r = e.readUInt8(t);
 			break;
 		case 2:
-			result = buffer.readUInt16LE(offset);
+			r = e.readUInt16LE(t);
 			break;
 		case 4:
-			result = buffer.readUInt32LE(offset);
+			r = e.readUInt32LE(t);
 			break;
 		case 8:
-			result = Number(buffer.readBigUInt64LE(offset));
+			r = Number(e.readBigUInt64LE(t));
 			break;
-		default: throw new Error("Unsupported UInt LE size!");
+		default: throw Error("Unsupported UInt LE size!");
 	}
-	return result;
+	return r;
 }
-/**
-* Parses sequential unsigned little endian numbers from the head of the passed buffer according to
-* the specified format passed.  If the buffer is not large enough to satisfy the full format,
-* null values will be assigned to the remaining keys.
-* @param {*} buffer The buffer to sequentially extract numbers from.
-* @param {*} format Expected format to follow when extrcting values from the buffer.  A list of list entries
-* with the following structure:
-* [
-*   [
-*     <key>,  // Name of the key to assign the extracted number to.
-*     <size>  // The size in bytes of the number to extract. possible values are 1, 2, 4, 8.
-*   ],
-*   ...
-* ]
-* @returns An object with keys set to their associated extracted values.
-*/
-function parse(buffer, format) {
-	const result = {};
-	let offset = 0;
-	for (const [key, size] of format) {
-		if (buffer.length >= offset + size) result[key] = parseUIntLE(buffer, offset, size);
-		else result[key] = null;
-		offset += size;
-	}
-	return result;
+function tc(e, t) {
+	let n = {}, r = 0;
+	for (let [i, a] of t) n[i] = e.length >= r + a ? ec(e, r, a) : null, r += a;
+	return n;
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/parseExtraField.js
-function parseExtraField(extraField, vars) {
-	let extra;
-	while (!extra && extraField && extraField.length) {
-		const candidateExtra = parse(extraField, [["signature", 2], ["partSize", 2]]);
-		if (candidateExtra.signature === 1) {
-			const fieldsToExpect = [];
-			if (vars.uncompressedSize === 4294967295) fieldsToExpect.push(["uncompressedSize", 8]);
-			if (vars.compressedSize === 4294967295) fieldsToExpect.push(["compressedSize", 8]);
-			if (vars.offsetToLocalFileHeader === 4294967295) fieldsToExpect.push(["offsetToLocalFileHeader", 8]);
-			extra = parse(extraField.slice(4), fieldsToExpect);
-		} else extraField = extraField.slice(candidateExtra.partSize + 4);
+function nc(e, t) {
+	let n;
+	for (; !n && e && e.length;) {
+		let r = tc(e, [["signature", 2], ["partSize", 2]]);
+		if (r.signature === 1) {
+			let r = [];
+			t.uncompressedSize === 4294967295 && r.push(["uncompressedSize", 8]), t.compressedSize === 4294967295 && r.push(["compressedSize", 8]), t.offsetToLocalFileHeader === 4294967295 && r.push(["offsetToLocalFileHeader", 8]), n = tc(e.slice(4), r);
+		} else e = e.slice(r.partSize + 4);
 	}
-	extra = extra || {};
-	if (vars.compressedSize === 4294967295) vars.compressedSize = extra.compressedSize;
-	if (vars.uncompressedSize === 4294967295) vars.uncompressedSize = extra.uncompressedSize;
-	if (vars.offsetToLocalFileHeader === 4294967295) vars.offsetToLocalFileHeader = extra.offsetToLocalFileHeader;
-	return extra;
+	return n ||= {}, t.compressedSize === 4294967295 && (t.compressedSize = n.compressedSize), t.uncompressedSize === 4294967295 && (t.uncompressedSize = n.uncompressedSize), t.offsetToLocalFileHeader === 4294967295 && (t.offsetToLocalFileHeader = n.offsetToLocalFileHeader), n;
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/parseDateTime.js
-function parseDateTime(date, time) {
-	const day = date & 31;
-	const month = date >> 5 & 15;
-	const year = (date >> 9 & 127) + 1980;
-	const seconds = time ? (time & 31) * 2 : 0;
-	const minutes = time ? time >> 5 & 63 : 0;
-	const hours = time ? time >> 11 : 0;
-	return new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+function rc(e, t) {
+	let n = e & 31, r = e >> 5 & 15, i = (e >> 9 & 127) + 1980, a = t ? (t & 31) * 2 : 0, o = t ? t >> 5 & 63 : 0, s = t ? t >> 11 : 0;
+	return new Date(Date.UTC(i, r - 1, n, s, o, a));
 }
 //#endregion
 //#region node_modules/unzipper-esm/lib/parse.js
-var endDirectorySignature = Buffer.alloc(4);
-endDirectorySignature.writeUInt32LE(101010256, 0);
-function Parse(opts) {
-	return new Parser(opts);
+var ic = Buffer.alloc(4);
+ic.writeUInt32LE(101010256, 0);
+function ac(e) {
+	return new mc(e);
 }
-var ParserConstructor = function(opts) {
-	this._opts = opts;
-	const self = this;
-	self.on("finish", function() {
-		self.emit("end");
-		self.emit("close");
+var oc = function(e) {
+	this._opts = e;
+	let t = this;
+	t.on("finish", function() {
+		t.emit("end"), t.emit("close");
+	}), t._readRecord().catch(function(e) {
+		(!t.__emittedError || t.__emittedError !== e) && t.emit("error", e);
 	});
-	self._readRecord().catch(function(e) {
-		if (!self.__emittedError || self.__emittedError !== e) self.emit("error", e);
-	});
-};
-var _readRecord = function() {
-	const self = this;
-	return self.pull(4).then(function(data) {
-		if (data.length === 0) return;
-		const signature = data.readUInt32LE(0);
-		if (signature === 875721283) return self._readCrxHeader();
-		if (signature === 67324752) return self._readFile();
-		else if (signature === 33639248) {
-			self.reachedCD = true;
-			return self._readCentralDirectoryFileHeader();
-		} else if (signature === 101010256) return self._readEndOfCentralDirectoryRecord();
-		else if (self.reachedCD) return self.pull(endDirectorySignature, true).then(function() {
-			return self._readEndOfCentralDirectoryRecord();
+}, sc = function() {
+	let e = this;
+	return e.pull(4).then(function(t) {
+		if (t.length === 0) return;
+		let n = t.readUInt32LE(0);
+		if (n === 875721283) return e._readCrxHeader();
+		if (n === 67324752) return e._readFile();
+		if (n === 33639248) return e.reachedCD = !0, e._readCentralDirectoryFileHeader();
+		if (n === 101010256) return e._readEndOfCentralDirectoryRecord();
+		if (e.reachedCD) return e.pull(ic, !0).then(function() {
+			return e._readEndOfCentralDirectoryRecord();
 		});
-		else self.emit("error", new ZipFileError("INVALID_SIGNATURE", "invalid signature: 0x" + signature.toString(16)));
-	}).then((function(loop) {
-		if (loop) return self._readRecord();
+		e.emit("error", new Ws("INVALID_SIGNATURE", "invalid signature: 0x" + n.toString(16)));
+	}).then((function(t) {
+		if (t) return e._readRecord();
 	}));
-};
-var _readCrxHeader = function() {
-	const self = this;
-	return self.pull(12).then(function(data) {
-		self.crxHeader = parse(data, [
+}, cc = function() {
+	let e = this;
+	return e.pull(12).then(function(t) {
+		return e.crxHeader = tc(t, [
 			["version", 4],
 			["pubKeyLength", 4],
 			["signatureLength", 4]
-		]);
-		return self.pull(self.crxHeader.pubKeyLength + self.crxHeader.signatureLength);
-	}).then(function(data) {
-		self.crxHeader.publicKey = data.slice(0, self.crxHeader.pubKeyLength);
-		self.crxHeader.signature = data.slice(self.crxHeader.pubKeyLength);
-		self.emit("crx-header", self.crxHeader);
-		return true;
+		]), e.pull(e.crxHeader.pubKeyLength + e.crxHeader.signatureLength);
+	}).then(function(t) {
+		return e.crxHeader.publicKey = t.slice(0, e.crxHeader.pubKeyLength), e.crxHeader.signature = t.slice(e.crxHeader.pubKeyLength), e.emit("crx-header", e.crxHeader), !0;
 	});
-};
-var _readFile = function() {
-	const self = this;
-	return self.pull(26).then(function(data) {
-		const vars = parse(data, [
+}, lc = function() {
+	let e = this;
+	return e.pull(26).then(function(t) {
+		let n = tc(t, [
 			["versionsNeededToExtract", 2],
 			["flags", 2],
 			["compressionMethod", 2],
@@ -5874,92 +3723,49 @@ var _readFile = function() {
 			["fileNameLength", 2],
 			["extraFieldLength", 2]
 		]);
-		vars.lastModifiedDateTime = parseDateTime(vars.lastModifiedDate, vars.lastModifiedTime);
-		if (self.crxHeader) vars.crxHeader = self.crxHeader;
-		return self.pull(vars.fileNameLength).then(function(fileNameBuffer) {
-			const fileName = fileNameBuffer.toString("utf8");
-			const entry = new PassThrough();
-			let __autodraining = false;
-			entry.autodrain = function() {
-				__autodraining = true;
-				const draining = entry.pipe(new NoopStream());
-				draining.promise = function() {
-					return new Promise(function(resolve, reject) {
-						draining.on("finish", resolve);
-						draining.on("error", reject);
+		return n.lastModifiedDateTime = rc(n.lastModifiedDate, n.lastModifiedTime), e.crxHeader && (n.crxHeader = e.crxHeader), e.pull(n.fileNameLength).then(function(t) {
+			let r = t.toString("utf8"), i = new A(), a = !1;
+			return i.autodrain = function() {
+				a = !0;
+				let e = i.pipe(new Qs());
+				return e.promise = function() {
+					return new Promise(function(t, n) {
+						e.on("finish", t), e.on("error", n);
 					});
-				};
-				return draining;
-			};
-			entry.buffer = function() {
-				return readAsBuffer(entry);
-			};
-			entry.path = fileName;
-			entry.props = {};
-			entry.props.path = fileName;
-			entry.props.pathBuffer = fileNameBuffer;
-			entry.props.flags = { "isUnicode": (vars.flags & 2048) != 0 };
-			entry.type = vars.uncompressedSize === 0 && /[/\\]$/.test(fileName) ? "Directory" : "File";
-			if (self._opts.verbose) {
-				if (entry.type === "Directory") console.log("   creating:", fileName);
-				else if (entry.type === "File") {
-					if (vars.compressionMethod === 0) console.log(" extracting:", fileName);
-					else console.log("  inflating:", fileName);
-				}
-			}
-			return self.pull(vars.extraFieldLength).then(function(extraField) {
-				const extra = parseExtraField(extraField, vars);
-				entry.vars = vars;
-				entry.extra = extra;
-				if (self._opts.forceStream) self.push(entry);
-				else {
-					self.emit("entry", entry);
-					if (self._readableState.pipesCount || self._readableState.pipes && self._readableState.pipes.length) self.push(entry);
-				}
-				if (self._opts.verbose) console.log({
-					filename: fileName,
-					vars,
-					extra
+				}, e;
+			}, i.buffer = function() {
+				return $s(i);
+			}, i.path = r, i.props = {}, i.props.path = r, i.props.pathBuffer = t, i.props.flags = { isUnicode: !!(n.flags & 2048) }, i.type = n.uncompressedSize === 0 && /[/\\]$/.test(r) ? "Directory" : "File", e._opts.verbose && (i.type === "Directory" ? console.log("   creating:", r) : i.type === "File" && (n.compressionMethod === 0 ? console.log(" extracting:", r) : console.log("  inflating:", r))), e.pull(n.extraFieldLength).then(function(t) {
+				let o = nc(t, n);
+				i.vars = n, i.extra = o, e._opts.forceStream ? e.push(i) : (e.emit("entry", i), (e._readableState.pipesCount || e._readableState.pipes && e._readableState.pipes.length) && e.push(i)), e._opts.verbose && console.log({
+					filename: r,
+					vars: n,
+					extra: o
 				});
-				const fileSizeKnown = !(vars.flags & 8) || vars.compressedSize > 0;
-				let eof;
-				entry.__autodraining = __autodraining;
-				const inflater = vars.compressionMethod && !__autodraining ? zlib.createInflateRaw() : PassThrough();
-				if (fileSizeKnown) {
-					entry.size = vars.uncompressedSize;
-					eof = vars.compressedSize;
-				} else {
-					eof = Buffer.alloc(4);
-					eof.writeUInt32LE(134695760, 0);
-				}
-				return new Promise(function(resolve, reject) {
-					pipeline(self.stream(eof), inflater, entry, function(err) {
-						if (err) {
-							if (err.code === "Z_DATA_ERROR") err = createZipFileError(err);
-							return reject(err);
-						}
-						return fileSizeKnown ? resolve(fileSizeKnown) : self._processDataDescriptor(entry).then(resolve).catch(reject);
+				let s = !(n.flags & 8) || n.compressedSize > 0, c;
+				i.__autodraining = a;
+				let l = n.compressionMethod && !a ? k.createInflateRaw() : A();
+				return s ? (i.size = n.uncompressedSize, c = n.compressedSize) : (c = Buffer.alloc(4), c.writeUInt32LE(134695760, 0)), new Promise(function(t, n) {
+					re(e.stream(c), l, i, function(r) {
+						return r ? (r.code === "Z_DATA_ERROR" && (r = Gs(r)), n(r)) : s ? t(s) : e._processDataDescriptor(i).then(t).catch(n);
 					});
 				});
 			});
 		});
 	});
-};
-var _processDataDescriptor = function(entry) {
-	return this.pull(16).then(function(data) {
-		entry.size = parse(data, [
+}, uc = function(e) {
+	return this.pull(16).then(function(t) {
+		return e.size = tc(t, [
 			["dataDescriptorSignature", 4],
 			["crc32", 4],
 			["compressedSize", 4],
 			["uncompressedSize", 4]
-		]).uncompressedSize;
-		return true;
+		]).uncompressedSize, !0;
 	});
-};
-var _readCentralDirectoryFileHeader = function() {
-	const self = this;
-	return self.pull(42).then(function(data) {
-		const vars = parse(data, [
+}, dc = function() {
+	let e = this;
+	return e.pull(42).then(function(t) {
+		let n = tc(t, [
 			["versionMadeBy", 2],
 			["versionsNeededToExtract", 2],
 			["flags", 2],
@@ -5977,20 +3783,18 @@ var _readCentralDirectoryFileHeader = function() {
 			["externalFileAttributes", 4],
 			["offsetToLocalFileHeader", 4]
 		]);
-		return self.pull(vars.fileNameLength).then(function(fileName) {
-			vars.fileName = fileName.toString("utf8");
-			return self.pull(vars.extraFieldLength);
+		return e.pull(n.fileNameLength).then(function(t) {
+			return n.fileName = t.toString("utf8"), e.pull(n.extraFieldLength);
 		}).then(function() {
-			return self.pull(vars.fileCommentLength);
+			return e.pull(n.fileCommentLength);
 		}).then(function() {
-			return true;
+			return !0;
 		});
 	});
-};
-var _readEndOfCentralDirectoryRecord = function() {
-	const self = this;
-	return self.pull(18).then(function(data) {
-		const vars = parse(data, [
+}, fc = function() {
+	let e = this;
+	return e.pull(18).then(function(t) {
+		let n = tc(t, [
 			["diskNumber", 2],
 			["diskStart", 2],
 			["numberOfRecordsOnDisk", 2],
@@ -5999,1128 +3803,755 @@ var _readEndOfCentralDirectoryRecord = function() {
 			["offsetToStartOfCentralDirectory", 4],
 			["commentLength", 2]
 		]);
-		return self.pull(vars.commentLength).then(function() {
-			self.end();
-			self.push(null);
+		return e.pull(n.commentLength).then(function() {
+			e.end(), e.push(null);
 		});
 	});
-};
-var promise = function() {
-	const self = this;
-	return new Promise(function(resolve, reject) {
-		self.on("finish", resolve);
-		self.on("error", reject);
+}, pc = function() {
+	let e = this;
+	return new Promise(function(t, n) {
+		e.on("finish", t), e.on("error", n);
 	});
-};
-var Parser = class extends PullStream {
-	constructor(opts = { verbose: false }) {
-		super(opts);
-		ParserConstructor.call(this, opts);
+}, mc = class extends Zs {
+	constructor(e = { verbose: !1 }) {
+		super(e), oc.call(this, e);
 	}
 	_readRecord() {
-		return _readRecord.call(this);
+		return sc.call(this);
 	}
 	_readCrxHeader() {
-		return _readCrxHeader.call(this);
+		return cc.call(this);
 	}
 	_readFile() {
-		return _readFile.call(this);
+		return lc.call(this);
 	}
-	_processDataDescriptor(entry) {
-		return _processDataDescriptor.call(this, entry);
+	_processDataDescriptor(e) {
+		return uc.call(this, e);
 	}
 	_readCentralDirectoryFileHeader() {
-		return _readCentralDirectoryFileHeader.call(this);
+		return dc.call(this);
 	}
 	_readEndOfCentralDirectoryRecord() {
-		return _readEndOfCentralDirectoryRecord.call(this);
+		return fc.call(this);
 	}
 	promise() {
-		return promise.call(this);
+		return pc.call(this);
 	}
-};
-//#endregion
-//#region node_modules/graceful-fs/polyfills.js
-var require_polyfills = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var constants = __require("constants");
-	var origCwd = process.cwd;
-	var cwd = null;
-	var platform = process.env.GRACEFUL_FS_PLATFORM || process.platform;
+}, hc = /* @__PURE__ */ F(((e, t) => {
+	var n = ae("constants"), r = process.cwd, i = null, a = process.env.GRACEFUL_FS_PLATFORM || process.platform;
 	process.cwd = function() {
-		if (!cwd) cwd = origCwd.call(process);
-		return cwd;
+		return i ||= r.call(process), i;
 	};
 	try {
 		process.cwd();
-	} catch (er) {}
-	if (typeof process.chdir === "function") {
-		var chdir = process.chdir;
-		process.chdir = function(d) {
-			cwd = null;
-			chdir.call(process, d);
-		};
-		if (Object.setPrototypeOf) Object.setPrototypeOf(process.chdir, chdir);
+	} catch {}
+	if (typeof process.chdir == "function") {
+		var o = process.chdir;
+		process.chdir = function(e) {
+			i = null, o.call(process, e);
+		}, Object.setPrototypeOf && Object.setPrototypeOf(process.chdir, o);
 	}
-	module.exports = patch;
-	function patch(fs) {
-		if (constants.hasOwnProperty("O_SYMLINK") && process.version.match(/^v0\.6\.[0-2]|^v0\.5\./)) patchLchmod(fs);
-		if (!fs.lutimes) patchLutimes(fs);
-		fs.chown = chownFix(fs.chown);
-		fs.fchown = chownFix(fs.fchown);
-		fs.lchown = chownFix(fs.lchown);
-		fs.chmod = chmodFix(fs.chmod);
-		fs.fchmod = chmodFix(fs.fchmod);
-		fs.lchmod = chmodFix(fs.lchmod);
-		fs.chownSync = chownFixSync(fs.chownSync);
-		fs.fchownSync = chownFixSync(fs.fchownSync);
-		fs.lchownSync = chownFixSync(fs.lchownSync);
-		fs.chmodSync = chmodFixSync(fs.chmodSync);
-		fs.fchmodSync = chmodFixSync(fs.fchmodSync);
-		fs.lchmodSync = chmodFixSync(fs.lchmodSync);
-		fs.stat = statFix(fs.stat);
-		fs.fstat = statFix(fs.fstat);
-		fs.lstat = statFix(fs.lstat);
-		fs.statSync = statFixSync(fs.statSync);
-		fs.fstatSync = statFixSync(fs.fstatSync);
-		fs.lstatSync = statFixSync(fs.lstatSync);
-		if (fs.chmod && !fs.lchmod) {
-			fs.lchmod = function(path, mode, cb) {
-				if (cb) process.nextTick(cb);
-			};
-			fs.lchmodSync = function() {};
-		}
-		if (fs.chown && !fs.lchown) {
-			fs.lchown = function(path, uid, gid, cb) {
-				if (cb) process.nextTick(cb);
-			};
-			fs.lchownSync = function() {};
-		}
-		if (platform === "win32") fs.rename = typeof fs.rename !== "function" ? fs.rename : (function(fs$rename) {
-			function rename(from, to, cb) {
-				var start = Date.now();
-				var backoff = 0;
-				fs$rename(from, to, function CB(er) {
-					if (er && (er.code === "EACCES" || er.code === "EPERM" || er.code === "EBUSY") && Date.now() - start < 6e4) {
+	t.exports = s;
+	function s(e) {
+		n.hasOwnProperty("O_SYMLINK") && process.version.match(/^v0\.6\.[0-2]|^v0\.5\./) && t(e), e.lutimes || r(e), e.chown = s(e.chown), e.fchown = s(e.fchown), e.lchown = s(e.lchown), e.chmod = i(e.chmod), e.fchmod = i(e.fchmod), e.lchmod = i(e.lchmod), e.chownSync = c(e.chownSync), e.fchownSync = c(e.fchownSync), e.lchownSync = c(e.lchownSync), e.chmodSync = o(e.chmodSync), e.fchmodSync = o(e.fchmodSync), e.lchmodSync = o(e.lchmodSync), e.stat = l(e.stat), e.fstat = l(e.fstat), e.lstat = l(e.lstat), e.statSync = u(e.statSync), e.fstatSync = u(e.fstatSync), e.lstatSync = u(e.lstatSync), e.chmod && !e.lchmod && (e.lchmod = function(e, t, n) {
+			n && process.nextTick(n);
+		}, e.lchmodSync = function() {}), e.chown && !e.lchown && (e.lchown = function(e, t, n, r) {
+			r && process.nextTick(r);
+		}, e.lchownSync = function() {}), a === "win32" && (e.rename = typeof e.rename == "function" ? (function(t) {
+			function n(n, r, i) {
+				var a = Date.now(), o = 0;
+				t(n, r, function s(c) {
+					if (c && (c.code === "EACCES" || c.code === "EPERM" || c.code === "EBUSY") && Date.now() - a < 6e4) {
 						setTimeout(function() {
-							fs.stat(to, function(stater, st) {
-								if (stater && stater.code === "ENOENT") fs$rename(from, to, CB);
-								else cb(er);
+							e.stat(r, function(e, a) {
+								e && e.code === "ENOENT" ? t(n, r, s) : i(c);
 							});
-						}, backoff);
-						if (backoff < 100) backoff += 10;
+						}, o), o < 100 && (o += 10);
 						return;
 					}
-					if (cb) cb(er);
+					i && i(c);
 				});
 			}
-			if (Object.setPrototypeOf) Object.setPrototypeOf(rename, fs$rename);
-			return rename;
-		})(fs.rename);
-		fs.read = typeof fs.read !== "function" ? fs.read : (function(fs$read) {
-			function read(fd, buffer, offset, length, position, callback_) {
-				var callback;
-				if (callback_ && typeof callback_ === "function") {
-					var eagCounter = 0;
-					callback = function(er, _, __) {
-						if (er && er.code === "EAGAIN" && eagCounter < 10) {
-							eagCounter++;
-							return fs$read.call(fs, fd, buffer, offset, length, position, callback);
-						}
-						callback_.apply(this, arguments);
+			return Object.setPrototypeOf && Object.setPrototypeOf(n, t), n;
+		})(e.rename) : e.rename), e.read = typeof e.read == "function" ? (function(t) {
+			function n(n, r, i, a, o, s) {
+				var c;
+				if (s && typeof s == "function") {
+					var l = 0;
+					c = function(u, d, f) {
+						if (u && u.code === "EAGAIN" && l < 10) return l++, t.call(e, n, r, i, a, o, c);
+						s.apply(this, arguments);
 					};
 				}
-				return fs$read.call(fs, fd, buffer, offset, length, position, callback);
+				return t.call(e, n, r, i, a, o, c);
 			}
-			if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
-			return read;
-		})(fs.read);
-		fs.readSync = typeof fs.readSync !== "function" ? fs.readSync : (function(fs$readSync) {
-			return function(fd, buffer, offset, length, position) {
-				var eagCounter = 0;
-				while (true) try {
-					return fs$readSync.call(fs, fd, buffer, offset, length, position);
-				} catch (er) {
-					if (er.code === "EAGAIN" && eagCounter < 10) {
-						eagCounter++;
+			return Object.setPrototypeOf && Object.setPrototypeOf(n, t), n;
+		})(e.read) : e.read, e.readSync = typeof e.readSync == "function" ? (function(t) {
+			return function(n, r, i, a, o) {
+				for (var s = 0;;) try {
+					return t.call(e, n, r, i, a, o);
+				} catch (e) {
+					if (e.code === "EAGAIN" && s < 10) {
+						s++;
 						continue;
 					}
-					throw er;
+					throw e;
 				}
 			};
-		})(fs.readSync);
-		function patchLchmod(fs) {
-			fs.lchmod = function(path, mode, callback) {
-				fs.open(path, constants.O_WRONLY | constants.O_SYMLINK, mode, function(err, fd) {
-					if (err) {
-						if (callback) callback(err);
+		})(e.readSync) : e.readSync;
+		function t(e) {
+			e.lchmod = function(t, r, i) {
+				e.open(t, n.O_WRONLY | n.O_SYMLINK, r, function(t, n) {
+					if (t) {
+						i && i(t);
 						return;
 					}
-					fs.fchmod(fd, mode, function(err) {
-						fs.close(fd, function(err2) {
-							if (callback) callback(err || err2);
+					e.fchmod(n, r, function(t) {
+						e.close(n, function(e) {
+							i && i(t || e);
 						});
 					});
 				});
-			};
-			fs.lchmodSync = function(path, mode) {
-				var fd = fs.openSync(path, constants.O_WRONLY | constants.O_SYMLINK, mode);
-				var threw = true;
-				var ret;
+			}, e.lchmodSync = function(t, r) {
+				var i = e.openSync(t, n.O_WRONLY | n.O_SYMLINK, r), a = !0, o;
 				try {
-					ret = fs.fchmodSync(fd, mode);
-					threw = false;
+					o = e.fchmodSync(i, r), a = !1;
 				} finally {
-					if (threw) try {
-						fs.closeSync(fd);
-					} catch (er) {}
-					else fs.closeSync(fd);
+					if (a) try {
+						e.closeSync(i);
+					} catch {}
+					else e.closeSync(i);
 				}
-				return ret;
+				return o;
 			};
 		}
-		function patchLutimes(fs) {
-			if (constants.hasOwnProperty("O_SYMLINK") && fs.futimes) {
-				fs.lutimes = function(path, at, mt, cb) {
-					fs.open(path, constants.O_SYMLINK, function(er, fd) {
-						if (er) {
-							if (cb) cb(er);
-							return;
-						}
-						fs.futimes(fd, at, mt, function(er) {
-							fs.close(fd, function(er2) {
-								if (cb) cb(er || er2);
-							});
+		function r(e) {
+			n.hasOwnProperty("O_SYMLINK") && e.futimes ? (e.lutimes = function(t, r, i, a) {
+				e.open(t, n.O_SYMLINK, function(t, n) {
+					if (t) {
+						a && a(t);
+						return;
+					}
+					e.futimes(n, r, i, function(t) {
+						e.close(n, function(e) {
+							a && a(t || e);
 						});
 					});
-				};
-				fs.lutimesSync = function(path, at, mt) {
-					var fd = fs.openSync(path, constants.O_SYMLINK);
-					var ret;
-					var threw = true;
-					try {
-						ret = fs.futimesSync(fd, at, mt);
-						threw = false;
-					} finally {
-						if (threw) try {
-							fs.closeSync(fd);
-						} catch (er) {}
-						else fs.closeSync(fd);
-					}
-					return ret;
-				};
-			} else if (fs.futimes) {
-				fs.lutimes = function(_a, _b, _c, cb) {
-					if (cb) process.nextTick(cb);
-				};
-				fs.lutimesSync = function() {};
-			}
+				});
+			}, e.lutimesSync = function(t, r, i) {
+				var a = e.openSync(t, n.O_SYMLINK), o, s = !0;
+				try {
+					o = e.futimesSync(a, r, i), s = !1;
+				} finally {
+					if (s) try {
+						e.closeSync(a);
+					} catch {}
+					else e.closeSync(a);
+				}
+				return o;
+			}) : e.futimes && (e.lutimes = function(e, t, n, r) {
+				r && process.nextTick(r);
+			}, e.lutimesSync = function() {});
 		}
-		function chmodFix(orig) {
-			if (!orig) return orig;
-			return function(target, mode, cb) {
-				return orig.call(fs, target, mode, function(er) {
-					if (chownErOk(er)) er = null;
-					if (cb) cb.apply(this, arguments);
+		function i(t) {
+			return t && function(n, r, i) {
+				return t.call(e, n, r, function(e) {
+					d(e) && (e = null), i && i.apply(this, arguments);
 				});
 			};
 		}
-		function chmodFixSync(orig) {
-			if (!orig) return orig;
-			return function(target, mode) {
+		function o(t) {
+			return t && function(n, r) {
 				try {
-					return orig.call(fs, target, mode);
-				} catch (er) {
-					if (!chownErOk(er)) throw er;
+					return t.call(e, n, r);
+				} catch (e) {
+					if (!d(e)) throw e;
 				}
 			};
 		}
-		function chownFix(orig) {
-			if (!orig) return orig;
-			return function(target, uid, gid, cb) {
-				return orig.call(fs, target, uid, gid, function(er) {
-					if (chownErOk(er)) er = null;
-					if (cb) cb.apply(this, arguments);
+		function s(t) {
+			return t && function(n, r, i, a) {
+				return t.call(e, n, r, i, function(e) {
+					d(e) && (e = null), a && a.apply(this, arguments);
 				});
 			};
 		}
-		function chownFixSync(orig) {
-			if (!orig) return orig;
-			return function(target, uid, gid) {
+		function c(t) {
+			return t && function(n, r, i) {
 				try {
-					return orig.call(fs, target, uid, gid);
-				} catch (er) {
-					if (!chownErOk(er)) throw er;
+					return t.call(e, n, r, i);
+				} catch (e) {
+					if (!d(e)) throw e;
 				}
 			};
 		}
-		function statFix(orig) {
-			if (!orig) return orig;
-			return function(target, options, cb) {
-				if (typeof options === "function") {
-					cb = options;
-					options = null;
+		function l(t) {
+			return t && function(n, r, i) {
+				typeof r == "function" && (i = r, r = null);
+				function a(e, t) {
+					t && (t.uid < 0 && (t.uid += 4294967296), t.gid < 0 && (t.gid += 4294967296)), i && i.apply(this, arguments);
 				}
-				function callback(er, stats) {
-					if (stats) {
-						if (stats.uid < 0) stats.uid += 4294967296;
-						if (stats.gid < 0) stats.gid += 4294967296;
-					}
-					if (cb) cb.apply(this, arguments);
-				}
-				return options ? orig.call(fs, target, options, callback) : orig.call(fs, target, callback);
+				return r ? t.call(e, n, r, a) : t.call(e, n, a);
 			};
 		}
-		function statFixSync(orig) {
-			if (!orig) return orig;
-			return function(target, options) {
-				var stats = options ? orig.call(fs, target, options) : orig.call(fs, target);
-				if (stats) {
-					if (stats.uid < 0) stats.uid += 4294967296;
-					if (stats.gid < 0) stats.gid += 4294967296;
-				}
-				return stats;
+		function u(t) {
+			return t && function(n, r) {
+				var i = r ? t.call(e, n, r) : t.call(e, n);
+				return i && (i.uid < 0 && (i.uid += 4294967296), i.gid < 0 && (i.gid += 4294967296)), i;
 			};
 		}
-		function chownErOk(er) {
-			if (!er) return true;
-			if (er.code === "ENOSYS") return true;
-			if (!process.getuid || process.getuid() !== 0) {
-				if (er.code === "EINVAL" || er.code === "EPERM") return true;
-			}
-			return false;
+		function d(e) {
+			return !(e && e.code !== "ENOSYS" && (process.getuid && process.getuid() === 0 || e.code !== "EINVAL" && e.code !== "EPERM"));
 		}
 	}
-}));
-//#endregion
-//#region node_modules/graceful-fs/legacy-streams.js
-var require_legacy_streams = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var Stream$1 = __require("stream").Stream;
-	module.exports = legacy;
-	function legacy(fs) {
+})), gc = /* @__PURE__ */ F(((e, t) => {
+	var n = ae("stream").Stream;
+	t.exports = r;
+	function r(e) {
 		return {
-			ReadStream,
-			WriteStream
+			ReadStream: t,
+			WriteStream: r
 		};
-		function ReadStream(path, options) {
-			if (!(this instanceof ReadStream)) return new ReadStream(path, options);
-			Stream$1.call(this);
-			var self = this;
-			this.path = path;
-			this.fd = null;
-			this.readable = true;
-			this.paused = false;
-			this.flags = "r";
-			this.mode = 438;
-			this.bufferSize = 65536;
-			options = options || {};
-			var keys = Object.keys(options);
-			for (var index = 0, length = keys.length; index < length; index++) {
-				var key = keys[index];
-				this[key] = options[key];
+		function t(r, i) {
+			if (!(this instanceof t)) return new t(r, i);
+			n.call(this);
+			var a = this;
+			this.path = r, this.fd = null, this.readable = !0, this.paused = !1, this.flags = "r", this.mode = 438, this.bufferSize = 65536, i ||= {};
+			for (var o = Object.keys(i), s = 0, c = o.length; s < c; s++) {
+				var l = o[s];
+				this[l] = i[l];
 			}
-			if (this.encoding) this.setEncoding(this.encoding);
-			if (this.start !== void 0) {
-				if ("number" !== typeof this.start) throw TypeError("start must be a Number");
+			if (this.encoding && this.setEncoding(this.encoding), this.start !== void 0) {
+				if (typeof this.start != "number") throw TypeError("start must be a Number");
 				if (this.end === void 0) this.end = Infinity;
-				else if ("number" !== typeof this.end) throw TypeError("end must be a Number");
-				if (this.start > this.end) throw new Error("start must be <= end");
+				else if (typeof this.end != "number") throw TypeError("end must be a Number");
+				if (this.start > this.end) throw Error("start must be <= end");
 				this.pos = this.start;
 			}
 			if (this.fd !== null) {
 				process.nextTick(function() {
-					self._read();
+					a._read();
 				});
 				return;
 			}
-			fs.open(this.path, this.flags, this.mode, function(err, fd) {
-				if (err) {
-					self.emit("error", err);
-					self.readable = false;
+			e.open(this.path, this.flags, this.mode, function(e, t) {
+				if (e) {
+					a.emit("error", e), a.readable = !1;
 					return;
 				}
-				self.fd = fd;
-				self.emit("open", fd);
-				self._read();
+				a.fd = t, a.emit("open", t), a._read();
 			});
 		}
-		function WriteStream(path, options) {
-			if (!(this instanceof WriteStream)) return new WriteStream(path, options);
-			Stream$1.call(this);
-			this.path = path;
-			this.fd = null;
-			this.writable = true;
-			this.flags = "w";
-			this.encoding = "binary";
-			this.mode = 438;
-			this.bytesWritten = 0;
-			options = options || {};
-			var keys = Object.keys(options);
-			for (var index = 0, length = keys.length; index < length; index++) {
-				var key = keys[index];
-				this[key] = options[key];
+		function r(t, i) {
+			if (!(this instanceof r)) return new r(t, i);
+			n.call(this), this.path = t, this.fd = null, this.writable = !0, this.flags = "w", this.encoding = "binary", this.mode = 438, this.bytesWritten = 0, i ||= {};
+			for (var a = Object.keys(i), o = 0, s = a.length; o < s; o++) {
+				var c = a[o];
+				this[c] = i[c];
 			}
 			if (this.start !== void 0) {
-				if ("number" !== typeof this.start) throw TypeError("start must be a Number");
-				if (this.start < 0) throw new Error("start must be >= zero");
+				if (typeof this.start != "number") throw TypeError("start must be a Number");
+				if (this.start < 0) throw Error("start must be >= zero");
 				this.pos = this.start;
 			}
-			this.busy = false;
-			this._queue = [];
-			if (this.fd === null) {
-				this._open = fs.open;
-				this._queue.push([
-					this._open,
-					this.path,
-					this.flags,
-					this.mode,
-					void 0
-				]);
-				this.flush();
-			}
+			this.busy = !1, this._queue = [], this.fd === null && (this._open = e.open, this._queue.push([
+				this._open,
+				this.path,
+				this.flags,
+				this.mode,
+				void 0
+			]), this.flush());
 		}
 	}
-}));
-//#endregion
-//#region node_modules/graceful-fs/clone.js
-var require_clone = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	module.exports = clone;
-	var getPrototypeOf = Object.getPrototypeOf || function(obj) {
-		return obj.__proto__;
+})), _c = /* @__PURE__ */ F(((e, t) => {
+	t.exports = r;
+	var n = Object.getPrototypeOf || function(e) {
+		return e.__proto__;
 	};
-	function clone(obj) {
-		if (obj === null || typeof obj !== "object") return obj;
-		if (obj instanceof Object) var copy = { __proto__: getPrototypeOf(obj) };
-		else var copy = Object.create(null);
-		Object.getOwnPropertyNames(obj).forEach(function(key) {
-			Object.defineProperty(copy, key, Object.getOwnPropertyDescriptor(obj, key));
-		});
-		return copy;
+	function r(e) {
+		if (typeof e != "object" || !e) return e;
+		if (e instanceof Object) var t = { __proto__: n(e) };
+		else var t = Object.create(null);
+		return Object.getOwnPropertyNames(e).forEach(function(n) {
+			Object.defineProperty(t, n, Object.getOwnPropertyDescriptor(e, n));
+		}), t;
 	}
-}));
-//#endregion
-//#region node_modules/graceful-fs/graceful-fs.js
-var require_graceful_fs = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var fs$2 = __require("fs");
-	var polyfills = require_polyfills();
-	var legacy = require_legacy_streams();
-	var clone = require_clone();
-	var util = __require("util");
-	/* istanbul ignore next - node 0.x polyfill */
-	var gracefulQueue;
-	var previousSymbol;
+})), vc = /* @__PURE__ */ F(((e, t) => {
+	var n = ae("fs"), r = hc(), i = gc(), a = _c(), o = ae("util"), s, c;
 	/* istanbul ignore else - node 0.x polyfill */
-	if (typeof Symbol === "function" && typeof Symbol.for === "function") {
-		gracefulQueue = Symbol.for("graceful-fs.queue");
-		previousSymbol = Symbol.for("graceful-fs.previous");
-	} else {
-		gracefulQueue = "___graceful-fs.queue";
-		previousSymbol = "___graceful-fs.previous";
-	}
-	function noop() {}
-	function publishQueue(context, queue) {
-		Object.defineProperty(context, gracefulQueue, { get: function() {
-			return queue;
+	typeof Symbol == "function" && typeof Symbol.for == "function" ? (s = Symbol.for("graceful-fs.queue"), c = Symbol.for("graceful-fs.previous")) : (s = "___graceful-fs.queue", c = "___graceful-fs.previous");
+	function l() {}
+	function u(e, t) {
+		Object.defineProperty(e, s, { get: function() {
+			return t;
 		} });
 	}
-	var debug = noop;
-	if (util.debuglog) debug = util.debuglog("gfs4");
-	else if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) debug = function() {
-		var m = util.format.apply(util, arguments);
-		m = "GFS4: " + m.split(/\n/).join("\nGFS4: ");
-		console.error(m);
-	};
-	if (!fs$2[gracefulQueue]) {
-		publishQueue(fs$2, global[gracefulQueue] || []);
-		fs$2.close = (function(fs$close) {
-			function close(fd, cb) {
-				return fs$close.call(fs$2, fd, function(err) {
-					if (!err) resetQueue();
-					if (typeof cb === "function") cb.apply(this, arguments);
-				});
-			}
-			Object.defineProperty(close, previousSymbol, { value: fs$close });
-			return close;
-		})(fs$2.close);
-		fs$2.closeSync = (function(fs$closeSync) {
-			function closeSync(fd) {
-				fs$closeSync.apply(fs$2, arguments);
-				resetQueue();
-			}
-			Object.defineProperty(closeSync, previousSymbol, { value: fs$closeSync });
-			return closeSync;
-		})(fs$2.closeSync);
-		if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) process.on("exit", function() {
-			debug(fs$2[gracefulQueue]);
-			__require("assert").equal(fs$2[gracefulQueue].length, 0);
-		});
-	}
-	if (!global[gracefulQueue]) publishQueue(global, fs$2[gracefulQueue]);
-	module.exports = patch(clone(fs$2));
-	if (process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !fs$2.__patched) {
-		module.exports = patch(fs$2);
-		fs$2.__patched = true;
-	}
-	function patch(fs) {
-		polyfills(fs);
-		fs.gracefulify = patch;
-		fs.createReadStream = createReadStream;
-		fs.createWriteStream = createWriteStream;
-		var fs$readFile = fs.readFile;
-		fs.readFile = readFile;
-		function readFile(path, options, cb) {
-			if (typeof options === "function") cb = options, options = null;
-			return go$readFile(path, options, cb);
-			function go$readFile(path, options, cb, startTime) {
-				return fs$readFile(path, options, function(err) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$readFile,
+	var d = l;
+	o.debuglog ? d = o.debuglog("gfs4") : /\bgfs4\b/i.test(process.env.NODE_DEBUG || "") && (d = function() {
+		var e = o.format.apply(o, arguments);
+		e = "GFS4: " + e.split(/\n/).join("\nGFS4: "), console.error(e);
+	}), n[s] || (u(n, global[s] || []), n.close = (function(e) {
+		function t(t, r) {
+			return e.call(n, t, function(e) {
+				e || h(), typeof r == "function" && r.apply(this, arguments);
+			});
+		}
+		return Object.defineProperty(t, c, { value: e }), t;
+	})(n.close), n.closeSync = (function(e) {
+		function t(t) {
+			e.apply(n, arguments), h();
+		}
+		return Object.defineProperty(t, c, { value: e }), t;
+	})(n.closeSync), /\bgfs4\b/i.test(process.env.NODE_DEBUG || "") && process.on("exit", function() {
+		d(n[s]), ae("assert").equal(n[s].length, 0);
+	})), global[s] || u(global, n[s]), t.exports = f(a(n)), process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !n.__patched && (t.exports = f(n), n.__patched = !0);
+	function f(e) {
+		r(e), e.gracefulify = f, e.createReadStream = w, e.createWriteStream = T;
+		var t = e.readFile;
+		e.readFile = n;
+		function n(e, n, r) {
+			return typeof n == "function" && (r = n, n = null), i(e, n, r);
+			function i(e, n, r, a) {
+				return t(e, n, function(t) {
+					t && (t.code === "EMFILE" || t.code === "ENFILE") ? p([
+						i,
 						[
-							path,
-							options,
-							cb
+							e,
+							n,
+							r
 						],
-						err,
-						startTime || Date.now(),
+						t,
+						a || Date.now(),
 						Date.now()
-					]);
-					else if (typeof cb === "function") cb.apply(this, arguments);
+					]) : typeof r == "function" && r.apply(this, arguments);
 				});
 			}
 		}
-		var fs$writeFile = fs.writeFile;
-		fs.writeFile = writeFile;
-		function writeFile(path, data, options, cb) {
-			if (typeof options === "function") cb = options, options = null;
-			return go$writeFile(path, data, options, cb);
-			function go$writeFile(path, data, options, cb, startTime) {
-				return fs$writeFile(path, data, options, function(err) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$writeFile,
+		var a = e.writeFile;
+		e.writeFile = o;
+		function o(e, t, n, r) {
+			return typeof n == "function" && (r = n, n = null), i(e, t, n, r);
+			function i(e, t, n, r, o) {
+				return a(e, t, n, function(a) {
+					a && (a.code === "EMFILE" || a.code === "ENFILE") ? p([
+						i,
 						[
-							path,
-							data,
-							options,
-							cb
+							e,
+							t,
+							n,
+							r
 						],
-						err,
-						startTime || Date.now(),
+						a,
+						o || Date.now(),
 						Date.now()
-					]);
-					else if (typeof cb === "function") cb.apply(this, arguments);
+					]) : typeof r == "function" && r.apply(this, arguments);
 				});
 			}
 		}
-		var fs$appendFile = fs.appendFile;
-		if (fs$appendFile) fs.appendFile = appendFile;
-		function appendFile(path, data, options, cb) {
-			if (typeof options === "function") cb = options, options = null;
-			return go$appendFile(path, data, options, cb);
-			function go$appendFile(path, data, options, cb, startTime) {
-				return fs$appendFile(path, data, options, function(err) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$appendFile,
+		var s = e.appendFile;
+		s && (e.appendFile = c);
+		function c(e, t, n, r) {
+			return typeof n == "function" && (r = n, n = null), i(e, t, n, r);
+			function i(e, t, n, r, a) {
+				return s(e, t, n, function(o) {
+					o && (o.code === "EMFILE" || o.code === "ENFILE") ? p([
+						i,
 						[
-							path,
-							data,
-							options,
-							cb
+							e,
+							t,
+							n,
+							r
 						],
-						err,
-						startTime || Date.now(),
+						o,
+						a || Date.now(),
 						Date.now()
-					]);
-					else if (typeof cb === "function") cb.apply(this, arguments);
+					]) : typeof r == "function" && r.apply(this, arguments);
 				});
 			}
 		}
-		var fs$copyFile = fs.copyFile;
-		if (fs$copyFile) fs.copyFile = copyFile;
-		function copyFile(src, dest, flags, cb) {
-			if (typeof flags === "function") {
-				cb = flags;
-				flags = 0;
-			}
-			return go$copyFile(src, dest, flags, cb);
-			function go$copyFile(src, dest, flags, cb, startTime) {
-				return fs$copyFile(src, dest, flags, function(err) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$copyFile,
+		var l = e.copyFile;
+		l && (e.copyFile = u);
+		function u(e, t, n, r) {
+			return typeof n == "function" && (r = n, n = 0), i(e, t, n, r);
+			function i(e, t, n, r, a) {
+				return l(e, t, n, function(o) {
+					o && (o.code === "EMFILE" || o.code === "ENFILE") ? p([
+						i,
 						[
-							src,
-							dest,
-							flags,
-							cb
+							e,
+							t,
+							n,
+							r
 						],
-						err,
-						startTime || Date.now(),
+						o,
+						a || Date.now(),
 						Date.now()
-					]);
-					else if (typeof cb === "function") cb.apply(this, arguments);
+					]) : typeof r == "function" && r.apply(this, arguments);
 				});
 			}
 		}
-		var fs$readdir = fs.readdir;
-		fs.readdir = readdir;
-		var noReaddirOptionVersions = /^v[0-5]\./;
-		function readdir(path, options, cb) {
-			if (typeof options === "function") cb = options, options = null;
-			var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir(path, options, cb, startTime) {
-				return fs$readdir(path, fs$readdirCallback(path, options, cb, startTime));
-			} : function go$readdir(path, options, cb, startTime) {
-				return fs$readdir(path, options, fs$readdirCallback(path, options, cb, startTime));
+		var d = e.readdir;
+		e.readdir = h;
+		var m = /^v[0-5]\./;
+		function h(e, t, n) {
+			typeof t == "function" && (n = t, t = null);
+			var r = m.test(process.version) ? function(e, t, n, r) {
+				return d(e, i(e, t, n, r));
+			} : function(e, t, n, r) {
+				return d(e, t, i(e, t, n, r));
 			};
-			return go$readdir(path, options, cb);
-			function fs$readdirCallback(path, options, cb, startTime) {
-				return function(err, files) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$readdir,
+			return r(e, t, n);
+			function i(e, t, n, i) {
+				return function(a, o) {
+					a && (a.code === "EMFILE" || a.code === "ENFILE") ? p([
+						r,
 						[
-							path,
-							options,
-							cb
+							e,
+							t,
+							n
 						],
-						err,
-						startTime || Date.now(),
+						a,
+						i || Date.now(),
 						Date.now()
-					]);
-					else {
-						if (files && files.sort) files.sort();
-						if (typeof cb === "function") cb.call(this, err, files);
-					}
+					]) : (o && o.sort && o.sort(), typeof n == "function" && n.call(this, a, o));
 				};
 			}
 		}
 		if (process.version.substr(0, 4) === "v0.8") {
-			var legStreams = legacy(fs);
-			ReadStream = legStreams.ReadStream;
-			WriteStream = legStreams.WriteStream;
+			var g = i(e);
+			x = g.ReadStream, S = g.WriteStream;
 		}
-		var fs$ReadStream = fs.ReadStream;
-		if (fs$ReadStream) {
-			ReadStream.prototype = Object.create(fs$ReadStream.prototype);
-			ReadStream.prototype.open = ReadStream$open;
+		var _ = e.ReadStream;
+		_ && (x.prototype = Object.create(_.prototype), x.prototype.open = ee);
+		var v = e.WriteStream;
+		v && (S.prototype = Object.create(v.prototype), S.prototype.open = C), Object.defineProperty(e, "ReadStream", {
+			get: function() {
+				return x;
+			},
+			set: function(e) {
+				x = e;
+			},
+			enumerable: !0,
+			configurable: !0
+		}), Object.defineProperty(e, "WriteStream", {
+			get: function() {
+				return S;
+			},
+			set: function(e) {
+				S = e;
+			},
+			enumerable: !0,
+			configurable: !0
+		});
+		var y = x;
+		Object.defineProperty(e, "FileReadStream", {
+			get: function() {
+				return y;
+			},
+			set: function(e) {
+				y = e;
+			},
+			enumerable: !0,
+			configurable: !0
+		});
+		var b = S;
+		Object.defineProperty(e, "FileWriteStream", {
+			get: function() {
+				return b;
+			},
+			set: function(e) {
+				b = e;
+			},
+			enumerable: !0,
+			configurable: !0
+		});
+		function x(e, t) {
+			return this instanceof x ? (_.apply(this, arguments), this) : x.apply(Object.create(x.prototype), arguments);
 		}
-		var fs$WriteStream = fs.WriteStream;
-		if (fs$WriteStream) {
-			WriteStream.prototype = Object.create(fs$WriteStream.prototype);
-			WriteStream.prototype.open = WriteStream$open;
-		}
-		Object.defineProperty(fs, "ReadStream", {
-			get: function() {
-				return ReadStream;
-			},
-			set: function(val) {
-				ReadStream = val;
-			},
-			enumerable: true,
-			configurable: true
-		});
-		Object.defineProperty(fs, "WriteStream", {
-			get: function() {
-				return WriteStream;
-			},
-			set: function(val) {
-				WriteStream = val;
-			},
-			enumerable: true,
-			configurable: true
-		});
-		var FileReadStream = ReadStream;
-		Object.defineProperty(fs, "FileReadStream", {
-			get: function() {
-				return FileReadStream;
-			},
-			set: function(val) {
-				FileReadStream = val;
-			},
-			enumerable: true,
-			configurable: true
-		});
-		var FileWriteStream = WriteStream;
-		Object.defineProperty(fs, "FileWriteStream", {
-			get: function() {
-				return FileWriteStream;
-			},
-			set: function(val) {
-				FileWriteStream = val;
-			},
-			enumerable: true,
-			configurable: true
-		});
-		function ReadStream(path, options) {
-			if (this instanceof ReadStream) return fs$ReadStream.apply(this, arguments), this;
-			else return ReadStream.apply(Object.create(ReadStream.prototype), arguments);
-		}
-		function ReadStream$open() {
-			var that = this;
-			open(that.path, that.flags, that.mode, function(err, fd) {
-				if (err) {
-					if (that.autoClose) that.destroy();
-					that.emit("error", err);
-				} else {
-					that.fd = fd;
-					that.emit("open", fd);
-					that.read();
-				}
+		function ee() {
+			var e = this;
+			D(e.path, e.flags, e.mode, function(t, n) {
+				t ? (e.autoClose && e.destroy(), e.emit("error", t)) : (e.fd = n, e.emit("open", n), e.read());
 			});
 		}
-		function WriteStream(path, options) {
-			if (this instanceof WriteStream) return fs$WriteStream.apply(this, arguments), this;
-			else return WriteStream.apply(Object.create(WriteStream.prototype), arguments);
+		function S(e, t) {
+			return this instanceof S ? (v.apply(this, arguments), this) : S.apply(Object.create(S.prototype), arguments);
 		}
-		function WriteStream$open() {
-			var that = this;
-			open(that.path, that.flags, that.mode, function(err, fd) {
-				if (err) {
-					that.destroy();
-					that.emit("error", err);
-				} else {
-					that.fd = fd;
-					that.emit("open", fd);
-				}
+		function C() {
+			var e = this;
+			D(e.path, e.flags, e.mode, function(t, n) {
+				t ? (e.destroy(), e.emit("error", t)) : (e.fd = n, e.emit("open", n));
 			});
 		}
-		function createReadStream(path, options) {
-			return new fs.ReadStream(path, options);
+		function w(t, n) {
+			return new e.ReadStream(t, n);
 		}
-		function createWriteStream(path, options) {
-			return new fs.WriteStream(path, options);
+		function T(t, n) {
+			return new e.WriteStream(t, n);
 		}
-		var fs$open = fs.open;
-		fs.open = open;
-		function open(path, flags, mode, cb) {
-			if (typeof mode === "function") cb = mode, mode = null;
-			return go$open(path, flags, mode, cb);
-			function go$open(path, flags, mode, cb, startTime) {
-				return fs$open(path, flags, mode, function(err, fd) {
-					if (err && (err.code === "EMFILE" || err.code === "ENFILE")) enqueue([
-						go$open,
+		var E = e.open;
+		e.open = D;
+		function D(e, t, n, r) {
+			return typeof n == "function" && (r = n, n = null), i(e, t, n, r);
+			function i(e, t, n, r, a) {
+				return E(e, t, n, function(o, s) {
+					o && (o.code === "EMFILE" || o.code === "ENFILE") ? p([
+						i,
 						[
-							path,
-							flags,
-							mode,
-							cb
+							e,
+							t,
+							n,
+							r
 						],
-						err,
-						startTime || Date.now(),
+						o,
+						a || Date.now(),
 						Date.now()
-					]);
-					else if (typeof cb === "function") cb.apply(this, arguments);
+					]) : typeof r == "function" && r.apply(this, arguments);
 				});
 			}
 		}
-		return fs;
+		return e;
 	}
-	function enqueue(elem) {
-		debug("ENQUEUE", elem[0].name, elem[1]);
-		fs$2[gracefulQueue].push(elem);
-		retry();
+	function p(e) {
+		d("ENQUEUE", e[0].name, e[1]), n[s].push(e), g();
 	}
-	var retryTimer;
-	function resetQueue() {
-		var now = Date.now();
-		for (var i = 0; i < fs$2[gracefulQueue].length; ++i) if (fs$2[gracefulQueue][i].length > 2) {
-			fs$2[gracefulQueue][i][3] = now;
-			fs$2[gracefulQueue][i][4] = now;
+	var m;
+	function h() {
+		for (var e = Date.now(), t = 0; t < n[s].length; ++t) n[s][t].length > 2 && (n[s][t][3] = e, n[s][t][4] = e);
+		g();
+	}
+	function g() {
+		if (clearTimeout(m), m = void 0, n[s].length !== 0) {
+			var e = n[s].shift(), t = e[0], r = e[1], i = e[2], a = e[3], o = e[4];
+			if (a === void 0) d("RETRY", t.name, r), t.apply(null, r);
+			else if (Date.now() - a >= 6e4) {
+				d("TIMEOUT", t.name, r);
+				var c = r.pop();
+				typeof c == "function" && c.call(null, i);
+			} else {
+				var l = Date.now() - o, u = Math.max(o - a, 1);
+				l >= Math.min(u * 1.2, 100) ? (d("RETRY", t.name, r), t.apply(null, r.concat([a]))) : n[s].push(e);
+			}
+			m === void 0 && (m = setTimeout(g, 0));
 		}
-		retry();
-	}
-	function retry() {
-		clearTimeout(retryTimer);
-		retryTimer = void 0;
-		if (fs$2[gracefulQueue].length === 0) return;
-		var elem = fs$2[gracefulQueue].shift();
-		var fn = elem[0];
-		var args = elem[1];
-		var err = elem[2];
-		var startTime = elem[3];
-		var lastTime = elem[4];
-		if (startTime === void 0) {
-			debug("RETRY", fn.name, args);
-			fn.apply(null, args);
-		} else if (Date.now() - startTime >= 6e4) {
-			debug("TIMEOUT", fn.name, args);
-			var cb = args.pop();
-			if (typeof cb === "function") cb.call(null, err);
-		} else {
-			var sinceAttempt = Date.now() - lastTime;
-			var sinceStart = Math.max(lastTime - startTime, 1);
-			if (sinceAttempt >= Math.min(sinceStart * 1.2, 100)) {
-				debug("RETRY", fn.name, args);
-				fn.apply(null, args.concat([startTime]));
-			} else fs$2[gracefulQueue].push(elem);
-		}
-		if (retryTimer === void 0) retryTimer = setTimeout(retry, 0);
 	}
 }));
-(/* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var VAL32 = 4294967296;
-	var _HEX = [];
-	for (var i = 0; i < 256; i++) _HEX[i] = (i > 15 ? "" : "0") + i.toString(16);
-	/**
-	* Constructor accepts any of the following argument types:
-	*
-	* new Int64(buffer[, offset=0]) - Existing Buffer with byte offset
-	* new Int64(Uint8Array[, offset=0]) - Existing Uint8Array with a byte offset
-	* new Int64(string)             - Hex string (throws if n is outside int64 range)
-	* new Int64(number)             - Number (throws if n is outside int64 range)
-	* new Int64(hi, lo)             - Raw bits as two 32-bit values
-	*/
-	var Int64 = module.exports = function(a1, a2) {
-		if (a1 instanceof Buffer) {
-			this.buffer = a1;
-			this.offset = a2 || 0;
-		} else if (Object.prototype.toString.call(a1) == "[object Uint8Array]") {
-			this.buffer = new Buffer(a1);
-			this.offset = a2 || 0;
-		} else {
-			this.buffer = this.buffer || new Buffer(8);
-			this.offset = 0;
-			this.setValue.apply(this, arguments);
-		}
+(/* @__PURE__ */ F(((e, t) => {
+	for (var n = 4294967296, r = [], i = 0; i < 256; i++) r[i] = (i > 15 ? "" : "0") + i.toString(16);
+	var a = t.exports = function(e, t) {
+		e instanceof Buffer ? (this.buffer = e, this.offset = t || 0) : Object.prototype.toString.call(e) == "[object Uint8Array]" ? (this.buffer = new Buffer(e), this.offset = t || 0) : (this.buffer = this.buffer || new Buffer(8), this.offset = 0, this.setValue.apply(this, arguments));
 	};
-	Int64.MAX_INT = Math.pow(2, 53);
-	Int64.MIN_INT = -Math.pow(2, 53);
-	Int64.prototype = {
-		constructor: Int64,
-		/**
-		* Do in-place 2's compliment.  See
-		* http://en.wikipedia.org/wiki/Two's_complement
-		*/
+	a.MAX_INT = 2 ** 53, a.MIN_INT = -(2 ** 53), a.prototype = {
+		constructor: a,
 		_2scomp: function() {
-			var b = this.buffer, o = this.offset, carry = 1;
-			for (var i = o + 7; i >= o; i--) {
-				var v = (b[i] ^ 255) + carry;
-				b[i] = v & 255;
-				carry = v >> 8;
+			for (var e = this.buffer, t = this.offset, n = 1, r = t + 7; r >= t; r--) {
+				var i = (e[r] ^ 255) + n;
+				e[r] = i & 255, n = i >> 8;
 			}
 		},
-		/**
-		* Set the value. Takes any of the following arguments:
-		*
-		* setValue(string) - A hexidecimal string
-		* setValue(number) - Number (throws if n is outside int64 range)
-		* setValue(hi, lo) - Raw bits as two 32-bit values
-		*/
-		setValue: function(hi, lo) {
-			var negate = false;
+		setValue: function(e, t) {
+			var r = !1;
 			if (arguments.length == 1) {
-				if (typeof hi == "number") {
-					negate = hi < 0;
-					hi = Math.abs(hi);
-					lo = hi % VAL32;
-					hi = hi / VAL32;
-					if (hi > VAL32) throw new RangeError(hi + " is outside Int64 range");
-					hi = hi | 0;
-				} else if (typeof hi == "string") {
-					hi = (hi + "").replace(/^0x/, "");
-					lo = hi.substr(-8);
-					hi = hi.length > 8 ? hi.substr(0, hi.length - 8) : "";
-					hi = parseInt(hi, 16);
-					lo = parseInt(lo, 16);
-				} else throw new Error(hi + " must be a Number or String");
+				if (typeof e == "number") {
+					if (r = e < 0, e = Math.abs(e), t = e % n, e /= n, e > n) throw RangeError(e + " is outside Int64 range");
+					e |= 0;
+				} else if (typeof e == "string") e = (e + "").replace(/^0x/, ""), t = e.substr(-8), e = e.length > 8 ? e.substr(0, e.length - 8) : "", e = parseInt(e, 16), t = parseInt(t, 16);
+				else throw Error(e + " must be a Number or String");
 			}
-			var b = this.buffer, o = this.offset;
-			for (var i = 7; i >= 0; i--) {
-				b[o + i] = lo & 255;
-				lo = i == 4 ? hi : lo >>> 8;
-			}
-			if (negate) this._2scomp();
+			for (var i = this.buffer, a = this.offset, o = 7; o >= 0; o--) i[a + o] = t & 255, t = o == 4 ? e : t >>> 8;
+			r && this._2scomp();
 		},
-		/**
-		* Convert to a native JS number.
-		*
-		* WARNING: Do not expect this value to be accurate to integer precision for
-		* large (positive or negative) numbers!
-		*
-		* @param allowImprecise If true, no check is performed to verify the
-		* returned value is accurate to integer precision.  If false, imprecise
-		* numbers (very large positive or negative numbers) will be forced to +/-
-		* Infinity.
-		*/
-		toNumber: function(allowImprecise) {
-			var b = this.buffer, o = this.offset;
-			var negate = b[o] & 128, x = 0, carry = 1;
-			for (var i = 7, m = 1; i >= 0; i--, m *= 256) {
-				var v = b[o + i];
-				if (negate) {
-					v = (v ^ 255) + carry;
-					carry = v >> 8;
-					v = v & 255;
-				}
-				x += v * m;
+		toNumber: function(e) {
+			for (var t = this.buffer, n = this.offset, r = t[n] & 128, i = 0, o = 1, s = 7, c = 1; s >= 0; s--, c *= 256) {
+				var l = t[n + s];
+				r && (l = (l ^ 255) + o, o = l >> 8, l &= 255), i += l * c;
 			}
-			if (!allowImprecise && x >= Int64.MAX_INT) return negate ? -Infinity : Infinity;
-			return negate ? -x : x;
+			return !e && i >= a.MAX_INT ? r ? -Infinity : Infinity : r ? -i : i;
 		},
-		/**
-		* Convert to a JS Number. Returns +/-Infinity for values that can't be
-		* represented to integer precision.
-		*/
 		valueOf: function() {
-			return this.toNumber(false);
+			return this.toNumber(!1);
 		},
-		/**
-		* Return string value
-		*
-		* @param radix Just like Number#toString()'s radix
-		*/
-		toString: function(radix) {
-			return this.valueOf().toString(radix || 10);
+		toString: function(e) {
+			return this.valueOf().toString(e || 10);
 		},
-		/**
-		* Return a string showing the buffer octets, with MSB on the left.
-		*
-		* @param sep separator string. default is '' (empty string)
-		*/
-		toOctetString: function(sep) {
-			var out = new Array(8);
-			var b = this.buffer, o = this.offset;
-			for (var i = 0; i < 8; i++) out[i] = _HEX[b[o + i]];
-			return out.join(sep || "");
+		toOctetString: function(e) {
+			for (var t = Array(8), n = this.buffer, i = this.offset, a = 0; a < 8; a++) t[a] = r[n[i + a]];
+			return t.join(e || "");
 		},
-		/**
-		* Returns the int64's 8 bytes in a buffer.
-		*
-		* @param {bool} [rawBuffer=false]  If no offset and this is true, return the internal buffer.  Should only be used if
-		*                                  you're discarding the Int64 afterwards, as it breaks encapsulation.
-		*/
-		toBuffer: function(rawBuffer) {
-			if (rawBuffer && this.offset === 0) return this.buffer;
-			var out = new Buffer(8);
-			this.buffer.copy(out, 0, this.offset, this.offset + 8);
-			return out;
+		toBuffer: function(e) {
+			if (e && this.offset === 0) return this.buffer;
+			var t = new Buffer(8);
+			return this.buffer.copy(t, 0, this.offset, this.offset + 8), t;
 		},
-		/**
-		* Copy 8 bytes of int64 into target buffer at target offset.
-		*
-		* @param {Buffer} targetBuffer       Buffer to copy into.
-		* @param {number} [targetOffset=0]   Offset into target buffer.
-		*/
-		copy: function(targetBuffer, targetOffset) {
-			this.buffer.copy(targetBuffer, targetOffset || 0, this.offset, this.offset + 8);
+		copy: function(e, t) {
+			this.buffer.copy(e, t || 0, this.offset, this.offset + 8);
 		},
-		/**
-		* Returns a number indicating whether this comes before or after or is the
-		* same as the other in sort order.
-		*
-		* @param {Int64} other  Other Int64 to compare.
-		*/
-		compare: function(other) {
-			if ((this.buffer[this.offset] & 128) != (other.buffer[other.offset] & 128)) return other.buffer[other.offset] - this.buffer[this.offset];
-			for (var i = 0; i < 8; i++) if (this.buffer[this.offset + i] !== other.buffer[other.offset + i]) return this.buffer[this.offset + i] - other.buffer[other.offset + i];
+		compare: function(e) {
+			if ((this.buffer[this.offset] & 128) != (e.buffer[e.offset] & 128)) return e.buffer[e.offset] - this.buffer[this.offset];
+			for (var t = 0; t < 8; t++) if (this.buffer[this.offset + t] !== e.buffer[e.offset + t]) return this.buffer[this.offset + t] - e.buffer[e.offset + t];
 			return 0;
 		},
-		/**
-		* Returns a boolean indicating if this integer is equal to other.
-		*
-		* @param {Int64} other  Other Int64 to compare.
-		*/
-		equals: function(other) {
-			return this.compare(other) === 0;
+		equals: function(e) {
+			return this.compare(e) === 0;
 		},
-		/**
-		* Pretty output in console.log
-		*/
 		inspect: function() {
 			return "[Int64 value:" + this + " octets:" + this.toOctetString(" ") + "]";
 		}
 	};
-})))();
-Buffer.alloc(4).writeUInt32LE(101010256, 0);
-require_graceful_fs();
+})))(), Buffer.alloc(4).writeUInt32LE(101010256, 0), vc();
 //#endregion
 //#region node_modules/read-excel-file/modules/zip/UnzipError.js
-function _typeof$6(o) {
+function yc(e) {
 	"@babel/helpers - typeof";
-	return _typeof$6 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$6(o);
+	return yc = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, yc(e);
 }
-function _defineProperties$3(target, props) {
-	for (var i = 0; i < props.length; i++) {
-		var descriptor = props[i];
-		descriptor.enumerable = descriptor.enumerable || false;
-		descriptor.configurable = true;
-		if ("value" in descriptor) descriptor.writable = true;
-		Object.defineProperty(target, _toPropertyKey$5(descriptor.key), descriptor);
+function bc(e, t) {
+	for (var n = 0; n < t.length; n++) {
+		var r = t[n];
+		r.enumerable = r.enumerable || !1, r.configurable = !0, "value" in r && (r.writable = !0), Object.defineProperty(e, Sc(r.key), r);
 	}
 }
-function _createClass$3(Constructor, protoProps, staticProps) {
-	if (protoProps) _defineProperties$3(Constructor.prototype, protoProps);
-	if (staticProps) _defineProperties$3(Constructor, staticProps);
-	Object.defineProperty(Constructor, "prototype", { writable: false });
-	return Constructor;
+function xc(e, t, n) {
+	return t && bc(e.prototype, t), n && bc(e, n), Object.defineProperty(e, "prototype", { writable: !1 }), e;
 }
-function _toPropertyKey$5(arg) {
-	var key = _toPrimitive$5(arg, "string");
-	return _typeof$6(key) === "symbol" ? key : String(key);
+function Sc(e) {
+	var t = Cc(e, "string");
+	return yc(t) === "symbol" ? t : String(t);
 }
-function _toPrimitive$5(input, hint) {
-	if (_typeof$6(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$6(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function Cc(e, t) {
+	if (yc(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (yc(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return (hint === "string" ? String : Number)(input);
+	return (t === "string" ? String : Number)(e);
 }
-function _classCallCheck$3(instance, Constructor) {
-	if (!(instance instanceof Constructor)) throw new TypeError("Cannot call a class as a function");
+function wc(e, t) {
+	if (!(e instanceof t)) throw TypeError("Cannot call a class as a function");
 }
-function _inherits$3(subClass, superClass) {
-	if (typeof superClass !== "function" && superClass !== null) throw new TypeError("Super expression must either be null or a function");
-	subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: {
-		value: subClass,
-		writable: true,
-		configurable: true
-	} });
-	Object.defineProperty(subClass, "prototype", { writable: false });
-	if (superClass) _setPrototypeOf$3(subClass, superClass);
+function Tc(e, t) {
+	if (typeof t != "function" && t !== null) throw TypeError("Super expression must either be null or a function");
+	e.prototype = Object.create(t && t.prototype, { constructor: {
+		value: e,
+		writable: !0,
+		configurable: !0
+	} }), Object.defineProperty(e, "prototype", { writable: !1 }), t && Nc(e, t);
 }
-function _createSuper$3(Derived) {
-	var hasNativeReflectConstruct = _isNativeReflectConstruct$3();
-	return function _createSuperInternal() {
-		var Super = _getPrototypeOf$3(Derived), result;
-		if (hasNativeReflectConstruct) {
-			var NewTarget = _getPrototypeOf$3(this).constructor;
-			result = Reflect.construct(Super, arguments, NewTarget);
-		} else result = Super.apply(this, arguments);
-		return _possibleConstructorReturn$3(this, result);
+function Ec(e) {
+	var t = jc();
+	return function() {
+		var n = Pc(e), r;
+		if (t) {
+			var i = Pc(this).constructor;
+			r = Reflect.construct(n, arguments, i);
+		} else r = n.apply(this, arguments);
+		return Dc(this, r);
 	};
 }
-function _possibleConstructorReturn$3(self, call) {
-	if (call && (_typeof$6(call) === "object" || typeof call === "function")) return call;
-	else if (call !== void 0) throw new TypeError("Derived constructors may only return object or undefined");
-	return _assertThisInitialized$3(self);
+function Dc(e, t) {
+	if (t && (yc(t) === "object" || typeof t == "function")) return t;
+	if (t !== void 0) throw TypeError("Derived constructors may only return object or undefined");
+	return Oc(e);
 }
-function _assertThisInitialized$3(self) {
-	if (self === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
-	return self;
+function Oc(e) {
+	if (e === void 0) throw ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return e;
 }
-function _wrapNativeSuper$2(Class) {
-	var _cache = typeof Map === "function" ? /* @__PURE__ */ new Map() : void 0;
-	_wrapNativeSuper$2 = function _wrapNativeSuper(Class) {
-		if (Class === null || !_isNativeFunction$2(Class)) return Class;
-		if (typeof Class !== "function") throw new TypeError("Super expression must either be null or a function");
-		if (typeof _cache !== "undefined") {
-			if (_cache.has(Class)) return _cache.get(Class);
-			_cache.set(Class, Wrapper);
+function kc(e) {
+	var t = typeof Map == "function" ? /* @__PURE__ */ new Map() : void 0;
+	return kc = function(e) {
+		if (e === null || !Mc(e)) return e;
+		if (typeof e != "function") throw TypeError("Super expression must either be null or a function");
+		if (t !== void 0) {
+			if (t.has(e)) return t.get(e);
+			t.set(e, n);
 		}
-		function Wrapper() {
-			return _construct$2(Class, arguments, _getPrototypeOf$3(this).constructor);
+		function n() {
+			return Ac(e, arguments, Pc(this).constructor);
 		}
-		Wrapper.prototype = Object.create(Class.prototype, { constructor: {
-			value: Wrapper,
-			enumerable: false,
-			writable: true,
-			configurable: true
-		} });
-		return _setPrototypeOf$3(Wrapper, Class);
-	};
-	return _wrapNativeSuper$2(Class);
+		return n.prototype = Object.create(e.prototype, { constructor: {
+			value: n,
+			enumerable: !1,
+			writable: !0,
+			configurable: !0
+		} }), Nc(n, e);
+	}, kc(e);
 }
-function _construct$2(Parent, args, Class) {
-	if (_isNativeReflectConstruct$3()) _construct$2 = Reflect.construct.bind();
-	else _construct$2 = function _construct(Parent, args, Class) {
-		var a = [null];
-		a.push.apply(a, args);
-		var instance = new (Function.bind.apply(Parent, a))();
-		if (Class) _setPrototypeOf$3(instance, Class.prototype);
-		return instance;
-	};
-	return _construct$2.apply(null, arguments);
+function Ac(e, t, n) {
+	return Ac = jc() ? Reflect.construct.bind() : function(e, t, n) {
+		var r = [null];
+		r.push.apply(r, t);
+		var i = new (Function.bind.apply(e, r))();
+		return n && Nc(i, n.prototype), i;
+	}, Ac.apply(null, arguments);
 }
-function _isNativeReflectConstruct$3() {
-	if (typeof Reflect === "undefined" || !Reflect.construct) return false;
-	if (Reflect.construct.sham) return false;
-	if (typeof Proxy === "function") return true;
+function jc() {
+	if (typeof Reflect > "u" || !Reflect.construct || Reflect.construct.sham) return !1;
+	if (typeof Proxy == "function") return !0;
 	try {
-		Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		return true;
-	} catch (e) {
-		return false;
+		return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), !0;
+	} catch {
+		return !1;
 	}
 }
-function _isNativeFunction$2(fn) {
-	return Function.toString.call(fn).indexOf("[native code]") !== -1;
+function Mc(e) {
+	return Function.toString.call(e).indexOf("[native code]") !== -1;
 }
-function _setPrototypeOf$3(o, p) {
-	_setPrototypeOf$3 = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function _setPrototypeOf(o, p) {
-		o.__proto__ = p;
-		return o;
-	};
-	return _setPrototypeOf$3(o, p);
+function Nc(e, t) {
+	return Nc = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function(e, t) {
+		return e.__proto__ = t, e;
+	}, Nc(e, t);
 }
-function _getPrototypeOf$3(o) {
-	_getPrototypeOf$3 = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function _getPrototypeOf(o) {
-		return o.__proto__ || Object.getPrototypeOf(o);
-	};
-	return _getPrototypeOf$3(o);
+function Pc(e) {
+	return Pc = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function(e) {
+		return e.__proto__ || Object.getPrototypeOf(e);
+	}, Pc(e);
 }
-var UnzipError = /*#__PURE__*/ function(_Error) {
-	_inherits$3(UnzipError, _Error);
-	var _super = _createSuper$3(UnzipError);
-	function UnzipError() {
-		_classCallCheck$3(this, UnzipError);
-		return _super.apply(this, arguments);
+var Fc = /*#__PURE__*/ function(e) {
+	Tc(n, e);
+	var t = Ec(n);
+	function n() {
+		return wc(this, n), t.apply(this, arguments);
 	}
-	return _createClass$3(UnzipError);
-}(/*#__PURE__*/ _wrapNativeSuper$2(Error));
-function createUnzipError(error) {
-	var unzipError = new UnzipError(error.message);
-	if (error.stack) unzipError.stack = error.stack;
-	if (Error.captureStackTrace) Error.captureStackTrace(unzipError, createUnzipError);
-	unzipError.cause = error;
-	return unzipError;
+	return xc(n);
+}(/*#__PURE__*/ kc(Error));
+function Ic(e) {
+	var t = new Fc(e.message);
+	return e.stack && (t.stack = e.stack), Error.captureStackTrace && Error.captureStackTrace(t, Ic), t.cause = e, t;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/zip/unzipFromStream.unzipper.js
-var PROMISE_RESOLVE_VALUE = void 0;
-/**
-* Reads `*.zip` file contents.
-* @param  {Stream} stream
-* @param  {function} onFile
-* @param  {function} onFileData
-* @param  {function} onFileDataEnd
-* @return {Promise<void>}
-*/
-function unzipFromStream_(stream, onFile, onFileData, onFileDataEnd) {
-	return new Promise(function(resolve, reject) {
-		var promises = [];
-		var errored = false;
-		var onError = function onError(error) {
-			if (error instanceof ZipFileError) error = createUnzipError(error);
-			if (!errored) {
-				errored = true;
-				reject(error);
-			}
+var Lc = void 0;
+function Rc(e, t, n, r) {
+	return new Promise(function(i, a) {
+		var o = [], s = !1, c = function(e) {
+			e instanceof Ws && (e = Ic(e)), s || (s = !0, a(e));
 		};
-		stream.on("error", onError).pipe(Parse()).on("error", onError).on("finish", function() {
-			if (!errored) Promise.all(promises).then(function() {
-				resolve(PROMISE_RESOLVE_VALUE);
-			}, onError);
-		}).on("entry", function(entry) {
-			var ignore = false;
-			if (entry.type === "Directory") ignore = true;
-			if (errored) ignore = true;
-			var uncompressedFileSize = !(entry.vars.flags & 8) || entry.vars.compressedSize > 0 ? entry.vars.uncompressedSize : void 0;
-			if (onFile(entry.path, uncompressedFileSize) === false) ignore = true;
-			if (ignore) {
-				entry.autodrain().on("error", onError);
+		e.on("error", c).pipe(ac()).on("error", c).on("finish", function() {
+			s || Promise.all(o).then(function() {
+				i(Lc);
+			}, c);
+		}).on("entry", function(e) {
+			var i = !1;
+			e.type === "Directory" && (i = !0), s && (i = !0);
+			var a = !(e.vars.flags & 8) || e.vars.compressedSize > 0 ? e.vars.uncompressedSize : void 0;
+			if (t(e.path, a) === !1 && (i = !0), i) {
+				e.autodrain().on("error", c);
 				return;
 			}
-			promises.push(new Promise(function(resolve) {
-				entry.on("data", function(data) {
-					onFileData(entry.path, data);
-				}).on("error", function(error) {
-					onError(error);
+			o.push(new Promise(function(t) {
+				e.on("data", function(t) {
+					n(e.path, t);
+				}).on("error", function(e) {
+					c(e);
 				}).on("finish", function() {
-					onFileDataEnd(entry.path);
-					resolve();
+					r(e.path), t();
 				});
 			}));
 		});
@@ -7128,923 +4559,673 @@ function unzipFromStream_(stream, onFile, onFileData, onFileDataEnd) {
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/zip/unzipFromStream.js
-function _createForOfIteratorHelperLoose$3(o, allowArrayLike) {
-	var it = typeof Symbol !== "undefined" && o[Symbol.iterator] || o["@@iterator"];
-	if (it) return (it = it.call(o)).next.bind(it);
-	if (Array.isArray(o) || (it = _unsupportedIterableToArray$4(o)) || allowArrayLike && o && typeof o.length === "number") {
-		if (it) o = it;
-		var i = 0;
+function zc(e, t) {
+	var n = typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n) return (n = n.call(e)).next.bind(n);
+	if (Array.isArray(e) || (n = Bc(e)) || t && e && typeof e.length == "number") {
+		n && (e = n);
+		var r = 0;
 		return function() {
-			if (i >= o.length) return { done: true };
-			return {
-				done: false,
-				value: o[i++]
+			return r >= e.length ? { done: !0 } : {
+				done: !1,
+				value: e[r++]
 			};
 		};
 	}
-	throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+	throw TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
-function _unsupportedIterableToArray$4(o, minLen) {
-	if (!o) return;
-	if (typeof o === "string") return _arrayLikeToArray$4(o, minLen);
-	var n = Object.prototype.toString.call(o).slice(8, -1);
-	if (n === "Object" && o.constructor) n = o.constructor.name;
-	if (n === "Map" || n === "Set") return Array.from(o);
-	if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray$4(o, minLen);
+function Bc(e, t) {
+	if (e) {
+		if (typeof e == "string") return Vc(e, t);
+		var n = Object.prototype.toString.call(e).slice(8, -1);
+		if (n === "Object" && e.constructor && (n = e.constructor.name), n === "Map" || n === "Set") return Array.from(e);
+		if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return Vc(e, t);
+	}
 }
-function _arrayLikeToArray$4(arr, len) {
-	if (len == null || len > arr.length) len = arr.length;
-	for (var i = 0, arr2 = new Array(len); i < len; i++) arr2[i] = arr[i];
-	return arr2;
+function Vc(e, t) {
+	(t == null || t > e.length) && (t = e.length);
+	for (var n = 0, r = Array(t); n < t; n++) r[n] = e[n];
+	return r;
 }
-/**
-* Reads `*.zip` file contents.
-* @param  {Stream} stream
-* @return {Promise<Record<string,Buffer>>} Resolves to an object holding `*.zip` file entries. P.S. `Buffer` is a `Uint8Array`.
-*/
-function unzipFromStream(stream) {
-	var filter = (arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {}).filter;
-	var files = {};
-	var filesData = {};
-	return unzipFromStream_(stream, function onFile(filePath, fileSize) {
-		if (filter && !filter({ path: filePath })) return false;
-		filesData[filePath] = {
-			size: fileSize,
+function Hc(e) {
+	var t = (arguments.length > 1 && arguments[1] !== void 0 ? arguments[1] : {}).filter, n = {}, r = {};
+	return Rc(e, function(e, n) {
+		if (t && !t({ path: e })) return !1;
+		r[e] = {
+			size: n,
 			chunks: [],
-			buffer: fileSize === void 0 ? void 0 : Buffer.alloc(fileSize),
+			buffer: n === void 0 ? void 0 : Buffer.alloc(n),
 			position: 0
 		};
-	}, function onFileData(filePath, chunk) {
-		if (filesData[filePath].size === void 0) filesData[filePath].chunks.push(chunk);
-		else filesData[filePath].position += chunk.copy(filesData[filePath].buffer, filesData[filePath].position);
-	}, function onFileDataEnd(filePath) {
-		if (filesData[filePath].size === void 0) files[filePath] = concatChunksToNonPooledBuffer(filesData[filePath].chunks);
-		else files[filePath] = filesData[filePath].buffer;
-		delete filesData[filePath];
+	}, function(e, t) {
+		r[e].size === void 0 ? r[e].chunks.push(t) : r[e].position += t.copy(r[e].buffer, r[e].position);
+	}, function(e) {
+		n[e] = r[e].size === void 0 ? Uc(r[e].chunks) : r[e].buffer, delete r[e];
 	}).then(function() {
-		return files;
+		return n;
 	});
 }
-function concatChunksToNonPooledBuffer(chunks) {
-	var totalLength = chunks.reduce(function(sum, chunk) {
-		return sum + chunk.length;
-	}, 0);
-	var buffer = Buffer.allocUnsafeSlow(totalLength);
-	var offset = 0;
-	for (var _iterator = _createForOfIteratorHelperLoose$3(chunks), _step; !(_step = _iterator()).done;) {
-		var chunk = _step.value;
-		chunk.copy(buffer, offset);
-		offset += chunk.length;
+function Uc(e) {
+	for (var t = e.reduce(function(e, t) {
+		return e + t.length;
+	}, 0), n = Buffer.allocUnsafeSlow(t), r = 0, i = zc(e), a; !(a = i()).done;) {
+		var o = a.value;
+		o.copy(n, r), r += o.length;
 	}
-	return buffer;
+	return n;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/file/InvalidInputError.js
-function _typeof$5(o) {
+function Wc(e) {
 	"@babel/helpers - typeof";
-	return _typeof$5 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$5(o);
+	return Wc = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, Wc(e);
 }
-function _defineProperties$2(target, props) {
-	for (var i = 0; i < props.length; i++) {
-		var descriptor = props[i];
-		descriptor.enumerable = descriptor.enumerable || false;
-		descriptor.configurable = true;
-		if ("value" in descriptor) descriptor.writable = true;
-		Object.defineProperty(target, _toPropertyKey$4(descriptor.key), descriptor);
+function Gc(e, t) {
+	for (var n = 0; n < t.length; n++) {
+		var r = t[n];
+		r.enumerable = r.enumerable || !1, r.configurable = !0, "value" in r && (r.writable = !0), Object.defineProperty(e, qc(r.key), r);
 	}
 }
-function _createClass$2(Constructor, protoProps, staticProps) {
-	if (protoProps) _defineProperties$2(Constructor.prototype, protoProps);
-	if (staticProps) _defineProperties$2(Constructor, staticProps);
-	Object.defineProperty(Constructor, "prototype", { writable: false });
-	return Constructor;
+function Kc(e, t, n) {
+	return t && Gc(e.prototype, t), n && Gc(e, n), Object.defineProperty(e, "prototype", { writable: !1 }), e;
 }
-function _toPropertyKey$4(arg) {
-	var key = _toPrimitive$4(arg, "string");
-	return _typeof$5(key) === "symbol" ? key : String(key);
+function qc(e) {
+	var t = Jc(e, "string");
+	return Wc(t) === "symbol" ? t : String(t);
 }
-function _toPrimitive$4(input, hint) {
-	if (_typeof$5(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$5(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function Jc(e, t) {
+	if (Wc(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (Wc(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return (hint === "string" ? String : Number)(input);
+	return (t === "string" ? String : Number)(e);
 }
-function _classCallCheck$2(instance, Constructor) {
-	if (!(instance instanceof Constructor)) throw new TypeError("Cannot call a class as a function");
+function Yc(e, t) {
+	if (!(e instanceof t)) throw TypeError("Cannot call a class as a function");
 }
-function _inherits$2(subClass, superClass) {
-	if (typeof superClass !== "function" && superClass !== null) throw new TypeError("Super expression must either be null or a function");
-	subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: {
-		value: subClass,
-		writable: true,
-		configurable: true
-	} });
-	Object.defineProperty(subClass, "prototype", { writable: false });
-	if (superClass) _setPrototypeOf$2(subClass, superClass);
+function Xc(e, t) {
+	if (typeof t != "function" && t !== null) throw TypeError("Super expression must either be null or a function");
+	e.prototype = Object.create(t && t.prototype, { constructor: {
+		value: e,
+		writable: !0,
+		configurable: !0
+	} }), Object.defineProperty(e, "prototype", { writable: !1 }), t && il(e, t);
 }
-function _createSuper$2(Derived) {
-	var hasNativeReflectConstruct = _isNativeReflectConstruct$2();
-	return function _createSuperInternal() {
-		var Super = _getPrototypeOf$2(Derived), result;
-		if (hasNativeReflectConstruct) {
-			var NewTarget = _getPrototypeOf$2(this).constructor;
-			result = Reflect.construct(Super, arguments, NewTarget);
-		} else result = Super.apply(this, arguments);
-		return _possibleConstructorReturn$2(this, result);
+function Zc(e) {
+	var t = nl();
+	return function() {
+		var n = al(e), r;
+		if (t) {
+			var i = al(this).constructor;
+			r = Reflect.construct(n, arguments, i);
+		} else r = n.apply(this, arguments);
+		return Qc(this, r);
 	};
 }
-function _possibleConstructorReturn$2(self, call) {
-	if (call && (_typeof$5(call) === "object" || typeof call === "function")) return call;
-	else if (call !== void 0) throw new TypeError("Derived constructors may only return object or undefined");
-	return _assertThisInitialized$2(self);
+function Qc(e, t) {
+	if (t && (Wc(t) === "object" || typeof t == "function")) return t;
+	if (t !== void 0) throw TypeError("Derived constructors may only return object or undefined");
+	return $c(e);
 }
-function _assertThisInitialized$2(self) {
-	if (self === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
-	return self;
+function $c(e) {
+	if (e === void 0) throw ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return e;
 }
-function _wrapNativeSuper$1(Class) {
-	var _cache = typeof Map === "function" ? /* @__PURE__ */ new Map() : void 0;
-	_wrapNativeSuper$1 = function _wrapNativeSuper(Class) {
-		if (Class === null || !_isNativeFunction$1(Class)) return Class;
-		if (typeof Class !== "function") throw new TypeError("Super expression must either be null or a function");
-		if (typeof _cache !== "undefined") {
-			if (_cache.has(Class)) return _cache.get(Class);
-			_cache.set(Class, Wrapper);
+function el(e) {
+	var t = typeof Map == "function" ? /* @__PURE__ */ new Map() : void 0;
+	return el = function(e) {
+		if (e === null || !rl(e)) return e;
+		if (typeof e != "function") throw TypeError("Super expression must either be null or a function");
+		if (t !== void 0) {
+			if (t.has(e)) return t.get(e);
+			t.set(e, n);
 		}
-		function Wrapper() {
-			return _construct$1(Class, arguments, _getPrototypeOf$2(this).constructor);
+		function n() {
+			return tl(e, arguments, al(this).constructor);
 		}
-		Wrapper.prototype = Object.create(Class.prototype, { constructor: {
-			value: Wrapper,
-			enumerable: false,
-			writable: true,
-			configurable: true
-		} });
-		return _setPrototypeOf$2(Wrapper, Class);
-	};
-	return _wrapNativeSuper$1(Class);
+		return n.prototype = Object.create(e.prototype, { constructor: {
+			value: n,
+			enumerable: !1,
+			writable: !0,
+			configurable: !0
+		} }), il(n, e);
+	}, el(e);
 }
-function _construct$1(Parent, args, Class) {
-	if (_isNativeReflectConstruct$2()) _construct$1 = Reflect.construct.bind();
-	else _construct$1 = function _construct(Parent, args, Class) {
-		var a = [null];
-		a.push.apply(a, args);
-		var instance = new (Function.bind.apply(Parent, a))();
-		if (Class) _setPrototypeOf$2(instance, Class.prototype);
-		return instance;
-	};
-	return _construct$1.apply(null, arguments);
+function tl(e, t, n) {
+	return tl = nl() ? Reflect.construct.bind() : function(e, t, n) {
+		var r = [null];
+		r.push.apply(r, t);
+		var i = new (Function.bind.apply(e, r))();
+		return n && il(i, n.prototype), i;
+	}, tl.apply(null, arguments);
 }
-function _isNativeReflectConstruct$2() {
-	if (typeof Reflect === "undefined" || !Reflect.construct) return false;
-	if (Reflect.construct.sham) return false;
-	if (typeof Proxy === "function") return true;
+function nl() {
+	if (typeof Reflect > "u" || !Reflect.construct || Reflect.construct.sham) return !1;
+	if (typeof Proxy == "function") return !0;
 	try {
-		Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		return true;
-	} catch (e) {
-		return false;
+		return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), !0;
+	} catch {
+		return !1;
 	}
 }
-function _isNativeFunction$1(fn) {
-	return Function.toString.call(fn).indexOf("[native code]") !== -1;
+function rl(e) {
+	return Function.toString.call(e).indexOf("[native code]") !== -1;
 }
-function _setPrototypeOf$2(o, p) {
-	_setPrototypeOf$2 = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function _setPrototypeOf(o, p) {
-		o.__proto__ = p;
-		return o;
-	};
-	return _setPrototypeOf$2(o, p);
+function il(e, t) {
+	return il = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function(e, t) {
+		return e.__proto__ = t, e;
+	}, il(e, t);
 }
-function _getPrototypeOf$2(o) {
-	_getPrototypeOf$2 = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function _getPrototypeOf(o) {
-		return o.__proto__ || Object.getPrototypeOf(o);
-	};
-	return _getPrototypeOf$2(o);
+function al(e) {
+	return al = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function(e) {
+		return e.__proto__ || Object.getPrototypeOf(e);
+	}, al(e);
 }
-var MESSAGES = {
+var ol = {
 	XLS_FILE_NOT_SUPPORTED: "You passed a legacy `.xls` file. Only `.xlsx` files are supported",
 	FILE_NOT_SUPPORTED: "Doesn't look like an `.xlsx` file",
 	INVALID_ZIP: "Couldn't unzip `.xlsx` file contents",
 	NO_DATA: "No data"
-};
-var InvalidInputError = /*#__PURE__*/ function(_Error) {
-	_inherits$2(InvalidInputError, _Error);
-	var _super = _createSuper$2(InvalidInputError);
-	/**
-	* Creates an `InvalidInputError` instance.
-	* @param {string} code
-	* @param {any} [cause]
-	*/
-	function InvalidInputError(code, cause) {
-		var _this;
-		_classCallCheck$2(this, InvalidInputError);
-		_this = _super.call(this, MESSAGES[code] || code);
-		_this.code = code;
-		_this.name = "InvalidInputError";
-		_this.cause = cause;
-		return _this;
+}, sl = /*#__PURE__*/ function(e) {
+	Xc(n, e);
+	var t = Zc(n);
+	function n(e, r) {
+		var i;
+		return Yc(this, n), i = t.call(this, ol[e] || e), i.code = e, i.name = "InvalidInputError", i.cause = r, i;
 	}
-	return _createClass$2(InvalidInputError);
-}(/*#__PURE__*/ _wrapNativeSuper$1(Error));
+	return Kc(n);
+}(/*#__PURE__*/ el(Error));
 //#endregion
 //#region node_modules/read-excel-file/modules/export/convertInputToNodeStream.js
-/**
-* Converts Node.js input argument to a stream.
-* @param  {(string|Stream|Buffer|Blob)} input - A Node.js readable stream or a `Buffer` or a `Blob` or a path to a file.
-* @returns {Stream}
-*/
-function convertInputToNodeStream(input) {
-	return input instanceof Stream ? input : input instanceof Buffer ? createReadableStreamFromBuffer(input) : input instanceof Blob ? createReadableStreamFromBlob(input) : fs.createReadStream(input);
+function cl(e) {
+	return e instanceof M ? e : e instanceof Buffer ? ll(e) : e instanceof j ? ul(e) : l.createReadStream(e);
 }
-function createReadableStreamFromBuffer(buffer) {
-	return Readable.from(buffer);
+function ll(e) {
+	return ie.from(e);
 }
-function createReadableStreamFromBlob(blob) {
-	return Readable.fromWeb(blob.stream());
+function ul(e) {
+	return ie.fromWeb(e.stream());
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/export/filterZipArchiveEntry.js
-function filterZipArchiveEntry(_ref) {
-	var path = _ref.path;
-	return path.endsWith(".xml") || path.endsWith(".xml.rels");
+function dl(e) {
+	var t = e.path;
+	return t.endsWith(".xml") || t.endsWith(".xml.rels");
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/file/createFileTypeDetector.js
-var ZIP_FILE_SIGNATURE = [80, 75];
-var XLS_FILE_SIGNATURE = [
+var fl = [80, 75], pl = [
 	208,
 	207,
 	17,
 	224
-];
-var FILE_TYPE_SIGNATURES = [ZIP_FILE_SIGNATURE, XLS_FILE_SIGNATURE];
-FILE_TYPE_SIGNATURES.indexOf(ZIP_FILE_SIGNATURE);
-var XLS_FILE_TYPE = FILE_TYPE_SIGNATURES.indexOf(XLS_FILE_SIGNATURE);
-/**
-* Creates a function get determines a file type based on the leading bytes.
-* @return {function} A function that receives a `byte` (an element of a `Uint8Array`) and returns a `type: number?` — an index in the file types "enum", or `-1` if it doesn't match any file type, or `undefined` if it's still deciding on the file type.
-* @throws {InvalidInputError}
-*/
-function createFileTypeDetector() {
-	var type;
-	var possibleTypes = indexesOf(FILE_TYPE_SIGNATURES);
-	var i = 0;
-	return function(_byte) {
-		if (isNaN(type)) {
-			var t;
-			possibleTypes = possibleTypes.filter(function(typeIndex) {
-				if (_byte === FILE_TYPE_SIGNATURES[typeIndex][i]) {
-					if (FILE_TYPE_SIGNATURES[typeIndex].length === i + 1) t = typeIndex;
-					return true;
-				}
-			});
-			if (possibleTypes.length === 1) type = t;
-			else if (possibleTypes.length === 0) type = -1;
+], ml = [fl, pl];
+ml.indexOf(fl);
+var hl = ml.indexOf(pl);
+function gl() {
+	var e, t = _l(ml), n = 0;
+	return function(r) {
+		if (isNaN(e)) {
+			var i;
+			t = t.filter(function(e) {
+				if (r === ml[e][n]) return ml[e].length === n + 1 && (i = e), !0;
+			}), t.length === 1 ? e = i : t.length === 0 && (e = -1);
 		}
-		i++;
-		return type;
+		return n++, e;
 	};
 }
-function indexesOf(array) {
-	var indexes = [];
-	var i = 0;
-	while (i < array.length) {
-		indexes.push(i);
-		i++;
-	}
-	return indexes;
+function _l(e) {
+	for (var t = [], n = 0; n < e.length;) t.push(n), n++;
+	return t;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/file/validateLeadingBytes.js
-function validateByte(_byte2, fileTypeDetector) {
-	var fileType = fileTypeDetector(_byte2);
-	if (fileType !== void 0) {
-		if (fileType === XLS_FILE_TYPE) throw new InvalidInputError("XLS_FILE_NOT_SUPPORTED");
-		if (fileType < 0) throw new InvalidInputError("FILE_NOT_SUPPORTED");
-		return true;
+function vl(e, t) {
+	var n = t(e);
+	if (n !== void 0) {
+		if (n === hl) throw new sl("XLS_FILE_NOT_SUPPORTED");
+		if (n < 0) throw new sl("FILE_NOT_SUPPORTED");
+		return !0;
 	}
 }
-function noFileTypeCouldBeDetermined(byteCount) {
-	throw new InvalidInputError(byteCount === 0 ? "NO_DATA" : "FILE_NOT_SUPPORTED");
+function yl(e) {
+	throw new sl(e === 0 ? "NO_DATA" : "FILE_NOT_SUPPORTED");
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/file/InputValidationStream.js
-function _typeof$4(o) {
+function bl(e) {
 	"@babel/helpers - typeof";
-	return _typeof$4 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$4(o);
+	return bl = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, bl(e);
 }
-function _createForOfIteratorHelperLoose$2(o, allowArrayLike) {
-	var it = typeof Symbol !== "undefined" && o[Symbol.iterator] || o["@@iterator"];
-	if (it) return (it = it.call(o)).next.bind(it);
-	if (Array.isArray(o) || (it = _unsupportedIterableToArray$3(o)) || allowArrayLike && o && typeof o.length === "number") {
-		if (it) o = it;
-		var i = 0;
+function xl(e, t) {
+	var n = typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n) return (n = n.call(e)).next.bind(n);
+	if (Array.isArray(e) || (n = Sl(e)) || t && e && typeof e.length == "number") {
+		n && (e = n);
+		var r = 0;
 		return function() {
-			if (i >= o.length) return { done: true };
-			return {
-				done: false,
-				value: o[i++]
+			return r >= e.length ? { done: !0 } : {
+				done: !1,
+				value: e[r++]
 			};
 		};
 	}
-	throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+	throw TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
-function _unsupportedIterableToArray$3(o, minLen) {
-	if (!o) return;
-	if (typeof o === "string") return _arrayLikeToArray$3(o, minLen);
-	var n = Object.prototype.toString.call(o).slice(8, -1);
-	if (n === "Object" && o.constructor) n = o.constructor.name;
-	if (n === "Map" || n === "Set") return Array.from(o);
-	if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray$3(o, minLen);
-}
-function _arrayLikeToArray$3(arr, len) {
-	if (len == null || len > arr.length) len = arr.length;
-	for (var i = 0, arr2 = new Array(len); i < len; i++) arr2[i] = arr[i];
-	return arr2;
-}
-function _classCallCheck$1(instance, Constructor) {
-	if (!(instance instanceof Constructor)) throw new TypeError("Cannot call a class as a function");
-}
-function _defineProperties$1(target, props) {
-	for (var i = 0; i < props.length; i++) {
-		var descriptor = props[i];
-		descriptor.enumerable = descriptor.enumerable || false;
-		descriptor.configurable = true;
-		if ("value" in descriptor) descriptor.writable = true;
-		Object.defineProperty(target, _toPropertyKey$3(descriptor.key), descriptor);
+function Sl(e, t) {
+	if (e) {
+		if (typeof e == "string") return Cl(e, t);
+		var n = Object.prototype.toString.call(e).slice(8, -1);
+		if (n === "Object" && e.constructor && (n = e.constructor.name), n === "Map" || n === "Set") return Array.from(e);
+		if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return Cl(e, t);
 	}
 }
-function _createClass$1(Constructor, protoProps, staticProps) {
-	if (protoProps) _defineProperties$1(Constructor.prototype, protoProps);
-	if (staticProps) _defineProperties$1(Constructor, staticProps);
-	Object.defineProperty(Constructor, "prototype", { writable: false });
-	return Constructor;
+function Cl(e, t) {
+	(t == null || t > e.length) && (t = e.length);
+	for (var n = 0, r = Array(t); n < t; n++) r[n] = e[n];
+	return r;
 }
-function _toPropertyKey$3(arg) {
-	var key = _toPrimitive$3(arg, "string");
-	return _typeof$4(key) === "symbol" ? key : String(key);
+function wl(e, t) {
+	if (!(e instanceof t)) throw TypeError("Cannot call a class as a function");
 }
-function _toPrimitive$3(input, hint) {
-	if (_typeof$4(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$4(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function Tl(e, t) {
+	for (var n = 0; n < t.length; n++) {
+		var r = t[n];
+		r.enumerable = r.enumerable || !1, r.configurable = !0, "value" in r && (r.writable = !0), Object.defineProperty(e, Dl(r.key), r);
 	}
-	return (hint === "string" ? String : Number)(input);
 }
-function _inherits$1(subClass, superClass) {
-	if (typeof superClass !== "function" && superClass !== null) throw new TypeError("Super expression must either be null or a function");
-	subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: {
-		value: subClass,
-		writable: true,
-		configurable: true
-	} });
-	Object.defineProperty(subClass, "prototype", { writable: false });
-	if (superClass) _setPrototypeOf$1(subClass, superClass);
+function El(e, t, n) {
+	return t && Tl(e.prototype, t), n && Tl(e, n), Object.defineProperty(e, "prototype", { writable: !1 }), e;
 }
-function _setPrototypeOf$1(o, p) {
-	_setPrototypeOf$1 = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function _setPrototypeOf(o, p) {
-		o.__proto__ = p;
-		return o;
+function Dl(e) {
+	var t = Ol(e, "string");
+	return bl(t) === "symbol" ? t : String(t);
+}
+function Ol(e, t) {
+	if (bl(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (bl(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
+	}
+	return (t === "string" ? String : Number)(e);
+}
+function kl(e, t) {
+	if (typeof t != "function" && t !== null) throw TypeError("Super expression must either be null or a function");
+	e.prototype = Object.create(t && t.prototype, { constructor: {
+		value: e,
+		writable: !0,
+		configurable: !0
+	} }), Object.defineProperty(e, "prototype", { writable: !1 }), t && Al(e, t);
+}
+function Al(e, t) {
+	return Al = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function(e, t) {
+		return e.__proto__ = t, e;
+	}, Al(e, t);
+}
+function jl(e) {
+	var t = Pl();
+	return function() {
+		var n = Fl(e), r;
+		if (t) {
+			var i = Fl(this).constructor;
+			r = Reflect.construct(n, arguments, i);
+		} else r = n.apply(this, arguments);
+		return Ml(this, r);
 	};
-	return _setPrototypeOf$1(o, p);
 }
-function _createSuper$1(Derived) {
-	var hasNativeReflectConstruct = _isNativeReflectConstruct$1();
-	return function _createSuperInternal() {
-		var Super = _getPrototypeOf$1(Derived), result;
-		if (hasNativeReflectConstruct) {
-			var NewTarget = _getPrototypeOf$1(this).constructor;
-			result = Reflect.construct(Super, arguments, NewTarget);
-		} else result = Super.apply(this, arguments);
-		return _possibleConstructorReturn$1(this, result);
-	};
+function Ml(e, t) {
+	if (t && (bl(t) === "object" || typeof t == "function")) return t;
+	if (t !== void 0) throw TypeError("Derived constructors may only return object or undefined");
+	return Nl(e);
 }
-function _possibleConstructorReturn$1(self, call) {
-	if (call && (_typeof$4(call) === "object" || typeof call === "function")) return call;
-	else if (call !== void 0) throw new TypeError("Derived constructors may only return object or undefined");
-	return _assertThisInitialized$1(self);
+function Nl(e) {
+	if (e === void 0) throw ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return e;
 }
-function _assertThisInitialized$1(self) {
-	if (self === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
-	return self;
-}
-function _isNativeReflectConstruct$1() {
-	if (typeof Reflect === "undefined" || !Reflect.construct) return false;
-	if (Reflect.construct.sham) return false;
-	if (typeof Proxy === "function") return true;
+function Pl() {
+	if (typeof Reflect > "u" || !Reflect.construct || Reflect.construct.sham) return !1;
+	if (typeof Proxy == "function") return !0;
 	try {
-		Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		return true;
-	} catch (e) {
-		return false;
+		return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), !0;
+	} catch {
+		return !1;
 	}
 }
-function _getPrototypeOf$1(o) {
-	_getPrototypeOf$1 = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function _getPrototypeOf(o) {
-		return o.__proto__ || Object.getPrototypeOf(o);
-	};
-	return _getPrototypeOf$1(o);
+function Fl(e) {
+	return Fl = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function(e) {
+		return e.__proto__ || Object.getPrototypeOf(e);
+	}, Fl(e);
 }
-/**
-* Verifies that an input stream represents a valid `.xlsx` file.
-*
-* Throws an `InvalidInputError` when the input isn't an `.xlsx` file.
-*/
-var InputValidationStream = /*#__PURE__*/ function(_Transform) {
-	_inherits$1(InputValidationStream, _Transform);
-	var _super = _createSuper$1(InputValidationStream);
-	function InputValidationStream() {
-		var _this;
-		_classCallCheck$1(this, InputValidationStream);
-		_this = _super.call(this);
-		_this.d = createFileTypeDetector();
-		_this.i = 0;
-		_this.chunks = [];
-		return _this;
+var Il = /*#__PURE__*/ function(e) {
+	kl(n, e);
+	var t = jl(n);
+	function n() {
+		var e;
+		return wl(this, n), e = t.call(this), e.d = gl(), e.i = 0, e.chunks = [], e;
 	}
-	_createClass$1(InputValidationStream, [{
+	return El(n, [{
 		key: "_transform",
-		value: function _transform(chunk, encoding, callback) {
+		value: function(e, t, n) {
 			if (this.d) {
-				this.chunks.push(chunk);
-				for (var _iterator = _createForOfIteratorHelperLoose$2(chunk), _step; !(_step = _iterator()).done;) {
-					var _byte = _step.value;
+				this.chunks.push(e);
+				for (var r = xl(e), i; !(i = r()).done;) {
+					var a = i.value;
 					try {
-						if (validateByte(_byte, this.d)) {
-							this.d = void 0;
-							chunk = Buffer.concat(this.chunks);
-							this.chunks = void 0;
+						if (vl(a, this.d)) {
+							this.d = void 0, e = Buffer.concat(this.chunks), this.chunks = void 0;
 							break;
 						}
-					} catch (error) {
-						return callback(error);
+					} catch (e) {
+						return n(e);
 					}
 					this.i++;
 				}
-				if (this.d) return callback();
+				if (this.d) return n();
 			}
-			this.push(chunk);
-			callback();
+			this.push(e), n();
 		}
 	}, {
 		key: "_flush",
-		value: function _flush(callback) {
+		value: function(e) {
 			if (this.d) try {
-				noFileTypeCouldBeDetermined(this.i);
-			} catch (error) {
-				return callback(error);
+				yl(this.i);
+			} catch (t) {
+				return e(t);
 			}
-			callback();
+			e();
 		}
-	}]);
-	return InputValidationStream;
-}(Transform$1);
-//#endregion
-//#region node_modules/read-excel-file/modules/utility/checkpoint.js
-var latestCheckpointTimestamp;
-function checkpoint(name) {
-	var now = Date.now();
-	if (typeof global !== "undefined" ? Boolean(global.READ_EXCEL_FILE_CHECKPOINTS) : typeof window !== "undefined" ? Boolean(window.READ_EXCEL_FILE_CHECKPOINTS) : false) {
-		if (latestCheckpointTimestamp) console.log("  -", now - latestCheckpointTimestamp, "ms");
-		console.log("*", name);
-	}
-	latestCheckpointTimestamp = now;
+	}]), n;
+}(N), Ll;
+function Rl(e) {
+	var t = Date.now();
+	(typeof global < "u" ? global.READ_EXCEL_FILE_CHECKPOINTS : typeof window < "u" && window.READ_EXCEL_FILE_CHECKPOINTS) && (Ll && console.log("  -", t - Ll, "ms"), console.log("*", e)), Ll = t;
 }
-function resetCheckpoint() {
-	latestCheckpointTimestamp = void 0;
+function zl() {
+	Ll = void 0;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/export/unpackXlsxFileNode.js
-/**
-* Unpacks `*.xlsx` file contents.
-* An `.xlsx` file is really just a `.zip` archive with `.xml` files inside.
-* @param  {(string|Stream|Buffer|Blob)} input
-* @return {Promise<Record<string,Uint8Array>} Resolves to an object holding `*.xlsx` file entries.
-*/
-function unpackXlsxFile(input) {
-	resetCheckpoint();
-	checkpoint("unpack files");
-	var stream = convertInputToNodeStream(input);
-	return new Promise(function(resolve, reject) {
-		unzipFromStream(stream.on("error", reject).pipe(new InputValidationStream()), { filter: filterZipArchiveEntry }).then(resolve, function(error) {
-			if (error instanceof UnzipError) reject(new InvalidInputError("INVALID_ZIP", error.cause));
-			else reject(error);
+function Bl(e) {
+	zl(), Rl("unpack files");
+	var t = cl(e);
+	return new Promise(function(e, n) {
+		Hc(t.on("error", n).pipe(new Il()), { filter: dl }).then(e, function(e) {
+			e instanceof Fc ? n(new sl("INVALID_ZIP", e.cause)) : n(e);
 		});
 	});
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseSpreadsheetInfo.js
-/**
-* Parses spreadsheet info.
-* @param {string} content
-* @param  {function} parseXml — SAX XML parser.
-* @returns {object} An object of shape `{ epoch1904: boolean, sheets: Sheet[] }`.
-*/
-function parseSpreadsheetInfo(content, parseXml) {
-	var state = createInitialState();
-	return parseXml(content, state, onOpenTag, null, null).then(function() {
-		return getResultFromState(state);
+function Vl(e, t) {
+	var n = r();
+	return t(e, n, a, null, null).then(function() {
+		return i(n);
 	});
-	function createInitialState() {
+	function r() {
 		return {
 			workbookPr: void 0,
 			sheets: []
 		};
 	}
-	function getResultFromState(state) {
+	function i(e) {
 		return {
-			epoch1904: state.workbookPr ? state.workbookPr.epoch1904 : false,
-			sheets: state.sheets
+			epoch1904: e.workbookPr ? e.workbookPr.epoch1904 : !1,
+			sheets: e.sheets
 		};
 	}
-	function onOpenTag(tagName, attributes, state) {
-		if (tagName === "workbookPr") {
-			if (!state.workbookPr) state.workbookPr = { epoch1904: attributes.date1904 === "1" };
-		} else if (tagName === "sheet") {
-			if (attributes.name) state.sheets.push({
-				id: Number(attributes.sheetId),
-				name: attributes.name,
-				relationId: attributes.id
-			});
-		}
+	function a(e, t, n) {
+		e === "workbookPr" ? n.workbookPr ||= { epoch1904: t.date1904 === "1" } : e === "sheet" && t.name && n.sheets.push({
+			id: Number(t.sheetId),
+			name: t.name,
+			relationId: t.id
+		});
 	}
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseFilePaths.js
-/**
-* Returns sheet file paths.
-* Seems that the correct place to look for the `sheetId` -> `filename` mapping
-* is `xl/_rels/workbook.xml.rels` file.
-* https://github.com/tidyverse/readxl/issues/104
-* @param  {string} content — `xl/_rels/workbook.xml.rels` file contents.
-* @param  {function} parseXml — SAX XML parser.
-* @return {object} — An object of shape `{ sheets: Record<string, string>, sharedStrings: string?, styles: string? }`
-*/
-function parseFilePaths(content, parseXml) {
-	var RELATIONSHIPS_BASE_URL_TRANSITIONAL_STANDARD = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
-	var RELATIONSHIPS_BASE_URL_STRICT_STANDARD = "http://purl.oclc.org/ooxml/officeDocument/relationships/";
-	var state = createInitialState();
-	return parseXml(content, state, onOpenTag, null, null).then(function() {
-		return getResultFromState(state);
+function Hl(e, t) {
+	var n = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/", r = "http://purl.oclc.org/ooxml/officeDocument/relationships/", i = a();
+	return t(e, i, s, null, null).then(function() {
+		return o(i);
 	});
-	function createInitialState() {
+	function a() {
 		return {
 			sheets: {},
 			sharedStrings: void 0,
 			styles: void 0
 		};
 	}
-	function getResultFromState(state) {
-		return state;
+	function o(e) {
+		return e;
 	}
-	function onOpenTag(tagName, attributes, state) {
-		if (tagName === "Relationship") addFilePathForRelation(state, attributes.Id, attributes.Type, attributes.Target);
+	function s(e, t, n) {
+		e === "Relationship" && c(n, t.Id, t.Type, t.Target);
 	}
-	function addFilePathForRelation(state, id, type, target) {
-		switch (type) {
-			case RELATIONSHIPS_BASE_URL_TRANSITIONAL_STANDARD + "styles":
-			case RELATIONSHIPS_BASE_URL_STRICT_STANDARD + "styles":
-				state.styles = getFilePathFromRelationTarget(target);
+	function c(e, t, i, a) {
+		switch (i) {
+			case n + "styles":
+			case r + "styles":
+				e.styles = l(a);
 				break;
-			case RELATIONSHIPS_BASE_URL_TRANSITIONAL_STANDARD + "sharedStrings":
-			case RELATIONSHIPS_BASE_URL_STRICT_STANDARD + "sharedStrings":
-				state.sharedStrings = getFilePathFromRelationTarget(target);
+			case n + "sharedStrings":
+			case r + "sharedStrings":
+				e.sharedStrings = l(a);
 				break;
-			case RELATIONSHIPS_BASE_URL_TRANSITIONAL_STANDARD + "worksheet":
-			case RELATIONSHIPS_BASE_URL_STRICT_STANDARD + "worksheet": state.sheets[id] = getFilePathFromRelationTarget(target);
+			case n + "worksheet":
+			case r + "worksheet": e.sheets[t] = l(a);
 		}
 	}
-	function getFilePathFromRelationTarget(path) {
-		if (path[0] === "/") return path.slice(1);
-		return "xl/" + path;
+	function l(e) {
+		return e[0] === "/" ? e.slice(1) : "xl/" + e;
 	}
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseStyles.js
-function _typeof$3(o) {
+function Ul(e) {
 	"@babel/helpers - typeof";
-	return _typeof$3 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$3(o);
+	return Ul = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, Ul(e);
 }
-var _excluded = ["xfId"];
-function ownKeys$1(e, r) {
-	var t = Object.keys(e);
+var Wl = ["xfId"];
+function Gl(e, t) {
+	var n = Object.keys(e);
 	if (Object.getOwnPropertySymbols) {
-		var o = Object.getOwnPropertySymbols(e);
-		r && (o = o.filter(function(r) {
-			return Object.getOwnPropertyDescriptor(e, r).enumerable;
-		})), t.push.apply(t, o);
+		var r = Object.getOwnPropertySymbols(e);
+		t && (r = r.filter(function(t) {
+			return Object.getOwnPropertyDescriptor(e, t).enumerable;
+		})), n.push.apply(n, r);
 	}
-	return t;
+	return n;
 }
-function _objectSpread$1(e) {
-	for (var r = 1; r < arguments.length; r++) {
-		var t = null != arguments[r] ? arguments[r] : {};
-		r % 2 ? ownKeys$1(Object(t), !0).forEach(function(r) {
-			_defineProperty$1(e, r, t[r]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys$1(Object(t)).forEach(function(r) {
-			Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
+function Kl(e) {
+	for (var t = 1; t < arguments.length; t++) {
+		var n = arguments[t] == null ? {} : arguments[t];
+		t % 2 ? Gl(Object(n), !0).forEach(function(t) {
+			ql(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : Gl(Object(n)).forEach(function(t) {
+			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
-function _defineProperty$1(obj, key, value) {
-	key = _toPropertyKey$2(key);
-	if (key in obj) Object.defineProperty(obj, key, {
-		value,
-		enumerable: true,
-		configurable: true,
-		writable: true
-	});
-	else obj[key] = value;
-	return obj;
+function ql(e, t, n) {
+	return t = Jl(t), t in e ? Object.defineProperty(e, t, {
+		value: n,
+		enumerable: !0,
+		configurable: !0,
+		writable: !0
+	}) : e[t] = n, e;
 }
-function _toPropertyKey$2(arg) {
-	var key = _toPrimitive$2(arg, "string");
-	return _typeof$3(key) === "symbol" ? key : String(key);
+function Jl(e) {
+	var t = Yl(e, "string");
+	return Ul(t) === "symbol" ? t : String(t);
 }
-function _toPrimitive$2(input, hint) {
-	if (_typeof$3(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$3(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function Yl(e, t) {
+	if (Ul(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (Ul(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return (hint === "string" ? String : Number)(input);
+	return (t === "string" ? String : Number)(e);
 }
-function _objectWithoutProperties(source, excluded) {
-	if (source == null) return {};
-	var target = _objectWithoutPropertiesLoose(source, excluded);
-	var key, i;
+function Xl(e, t) {
+	if (e == null) return {};
+	var n = Zl(e, t), r, i;
 	if (Object.getOwnPropertySymbols) {
-		var sourceSymbolKeys = Object.getOwnPropertySymbols(source);
-		for (i = 0; i < sourceSymbolKeys.length; i++) {
-			key = sourceSymbolKeys[i];
-			if (excluded.indexOf(key) >= 0) continue;
-			if (!Object.prototype.propertyIsEnumerable.call(source, key)) continue;
-			target[key] = source[key];
-		}
+		var a = Object.getOwnPropertySymbols(e);
+		for (i = 0; i < a.length; i++) r = a[i], !(t.indexOf(r) >= 0) && Object.prototype.propertyIsEnumerable.call(e, r) && (n[r] = e[r]);
 	}
-	return target;
+	return n;
 }
-function _objectWithoutPropertiesLoose(source, excluded) {
-	if (source == null) return {};
-	var target = {};
-	var sourceKeys = Object.keys(source);
-	var key, i = 0;
-	for (; i < sourceKeys.length; i++) {
-		key = sourceKeys[i];
-		if (excluded.indexOf(key) >= 0) continue;
-		target[key] = source[key];
-	}
-	return target;
+function Zl(e, t) {
+	if (e == null) return {};
+	for (var n = {}, r = Object.keys(e), i, a = 0; a < r.length; a++) i = r[a], !(t.indexOf(i) >= 0) && (n[i] = e[i]);
+	return n;
 }
-/**
-* Parses `.xlsx` file styles.
-* http://officeopenxml.com/SSstyles.php
-* Returns an array of cell styles.
-* A cell style index is the cell style ID.
-* @param {string} content
-* @param  {function} parseXml — SAX XML parser.
-* @returns {object} styles
-*/
-function parseStyles(content, parseXml) {
-	var state = createInitialState();
-	return parseXml(content, state, onOpenTag, onCloseTag, null).then(function() {
-		return getResultFromState(state);
+function Ql(e, t) {
+	var n = r();
+	return t(e, n, a, o, null).then(function() {
+		return i(n);
 	});
-	function createInitialState() {
+	function r() {
 		return {
 			numberFormats: [],
 			baseStyles: [],
 			styles: [],
-			cellStyleXfs: false,
-			cellXfs: false
+			cellStyleXfs: !1,
+			cellXfs: !1
 		};
 	}
-	function getResultFromState(state) {
-		return state.styles.map(function(style) {
-			if (style.xfId) {
-				var xfId = style.xfId, styleProperties = _objectWithoutProperties(style, _excluded);
-				return _objectSpread$1(_objectSpread$1({}, state.baseStyles[xfId]), styleProperties);
-			} else return style;
+	function i(e) {
+		return e.styles.map(function(t) {
+			if (t.xfId) {
+				var n = t.xfId, r = Xl(t, Wl);
+				return Kl(Kl({}, e.baseStyles[n]), r);
+			}
+			return t;
 		});
 	}
-	function onOpenTag(tagName, attributes, state) {
-		if (tagName === "numFmt") {
-			var numFmtId = Number(attributes.numFmtId);
-			var numberFormat = { id: numFmtId };
-			if (numFmtId >= 100) numberFormat.template = attributes.formatCode;
-			state.numberFormats[numFmtId] = numberFormat;
-		} else if (tagName === "cellStyleXfs") state.cellStyleXfs = true;
-		else if (tagName === "cellXfs") state.cellXfs = true;
-		else if (tagName === "xf") {
-			if (state.cellStyleXfs) state.baseStyles.push(parseCellStyle(attributes));
-			else if (state.cellXfs) {
-				var style = parseCellStyle(attributes, state.numberFormats);
-				if (attributes.xfId) style.xfId = Number(attributes.xfId);
-				state.styles.push(style);
+	function a(e, t, n) {
+		if (e === "numFmt") {
+			var r = Number(t.numFmtId), i = { id: r };
+			r >= 100 && (i.template = t.formatCode), n.numberFormats[r] = i;
+		} else if (e === "cellStyleXfs") n.cellStyleXfs = !0;
+		else if (e === "cellXfs") n.cellXfs = !0;
+		else if (e === "xf") {
+			if (n.cellStyleXfs) n.baseStyles.push(s(t));
+			else if (n.cellXfs) {
+				var a = s(t, n.numberFormats);
+				t.xfId && (a.xfId = Number(t.xfId)), n.styles.push(a);
 			}
 		}
 	}
-	function onCloseTag(tagName, state) {
-		if (tagName === "cellStyleXfs") state.cellStyleXfs = false;
-		else if (tagName === "cellXfs") state.cellXfs = false;
+	function o(e, t) {
+		e === "cellStyleXfs" ? t.cellStyleXfs = !1 : e === "cellXfs" && (t.cellXfs = !1);
 	}
-	function parseCellStyle(attributes, numberFormats) {
-		var style = {};
-		if (attributes.numFmtId) {
-			var numFmtId = Number(attributes.numFmtId);
-			if (numberFormats && numberFormats[numFmtId]) style.numberFormat = numberFormats[numFmtId];
-			else style.numberFormat = { id: numFmtId };
+	function s(e, t) {
+		var n = {};
+		if (e.numFmtId) {
+			var r = Number(e.numFmtId);
+			n.numberFormat = t && t[r] ? t[r] : { id: r };
 		}
-		return style;
+		return n;
 	}
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseSharedStrings.js
-/**
-* Parses `sharedStrings.xml` file.
-* @param {string} content
-* @param {function} parseXml — SAX XML parser.
-* @returns {Promise<string[]>}
-*/
-function parseSharedStrings(content, parseXml) {
-	var state = createInitialState();
-	return parseXml(content, state, onOpenTag, onCloseTag, onText).then(function() {
-		return getResultFromState(state);
+function $l(e, t) {
+	var n = r();
+	return t(e, n, a, o, s).then(function() {
+		return i(n);
 	});
-	function createInitialState() {
+	function r() {
 		return {
 			si: void 0,
 			strings: []
 		};
 	}
-	function getResultFromState(state) {
-		return state.strings;
+	function i(e) {
+		return e.strings;
 	}
-	function onOpenTag(tagName, attributes, state) {
-		if (tagName === "si") state.si = createInitialStateInSharedString();
-		else if (state.si) onOpenTagInSharedString(tagName, attributes, state.si);
+	function a(e, t, n) {
+		e === "si" ? n.si = c() : n.si && l(e, t, n.si);
 	}
-	function onCloseTag(tagName, state) {
-		if (tagName === "si") {
-			state.strings.push(state.si.string);
-			state.si = void 0;
-		} else if (state.si) onCloseTagInSharedString(tagName, state.si);
+	function o(e, t) {
+		e === "si" ? (t.strings.push(t.si.string), t.si = void 0) : t.si && u(e, t.si);
 	}
-	function onText(text, state) {
-		if (state.si) onTextInSharedString(text, state.si);
+	function s(e, t) {
+		t.si && d(e, t.si);
 	}
-	function createInitialStateInSharedString() {
+	function c() {
 		return {
-			t: false,
-			r: false,
-			rPh: false,
+			t: !1,
+			r: !1,
+			rPh: !1,
 			string: ""
 		};
 	}
-	function onOpenTagInSharedString(tagName, attributes, state) {
-		if (tagName === "t") state.t = true;
-		else if (tagName === "r") state.r = true;
-		else if (tagName === "rPh") state.rPh = true;
+	function l(e, t, n) {
+		e === "t" ? n.t = !0 : e === "r" ? n.r = !0 : e === "rPh" && (n.rPh = !0);
 	}
-	function onCloseTagInSharedString(tagName, state) {
-		if (tagName === "t") state.t = false;
-		else if (tagName === "r") state.r = false;
-		else if (tagName === "rPh") state.rPh = false;
+	function u(e, t) {
+		e === "t" ? t.t = !1 : e === "r" ? t.r = !1 : e === "rPh" && (t.rPh = !1);
 	}
-	function onTextInSharedString(text, state) {
-		if (state.rPh) {} else if (state.t) {
-			if (state.r) state.string += text;
-			else state.string = text;
-		}
+	function d(e, t) {
+		t.rPh || t.t && (t.r ? t.string += e : t.string = e);
 	}
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseExcelTimestamp.js
-function parseExcelTimestamp(excelSerialDate, epoch1904) {
-	var NUMBER_OF_LEAP_YEARS_BETWEEN_1900_AND_1970 = 17;
-	var JANUARY_0TH_1900_DAY = 1;
-	var ERRONEOUS_FEBRUARY_29_1990_DAY = 1;
-	var DAY = 864e5;
-	var DAYS_IN_YEAR = 365;
-	if (epoch1904) excelSerialDate += 4 * DAYS_IN_YEAR + JANUARY_0TH_1900_DAY + ERRONEOUS_FEBRUARY_29_1990_DAY;
-	var daysBeforeUnixEpoch = JANUARY_0TH_1900_DAY + ERRONEOUS_FEBRUARY_29_1990_DAY + 70 * DAYS_IN_YEAR + NUMBER_OF_LEAP_YEARS_BETWEEN_1900_AND_1970;
-	return Math.floor((excelSerialDate - daysBeforeUnixEpoch) * DAY);
+function eu(e, t) {
+	var n = 17, r = 1, i = 1, a = 864e5, o = 365;
+	t && (e += 4 * o + r + i);
+	var s = r + i + 70 * o + n;
+	return Math.floor((e - s) * a);
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/isDateFormat.js
-var DATE_FORMAT_POSTFIX_THAT_ALLOWS_ANY_ARBITRARY_TEXT_INPUT = /;@$/;
-var DATE_FORMAT_TOKEN_SPLITTER_REG_EXP = /[^a-z0#\?%]+/;
-/**
-* XLSX standard does have "d" type for dates, but it's not commonly used.
-* Instead, `.xlsx` files use "n" type for storing both numbers and dates (as timestamps).
-* So how does one tell if a cell value should be interpreted as a number or as a date?
-* The answer is in the "format" that is used to "format" the cell value: if it's
-* date-specific then it's a date, otherwise it's a number.
-* This function tells if a given number format template represents a date rather than a number.
-* @param {number} formatId
-* @param {string} template
-* @param {boolean?[]} dateFormatDetectionCache
-* @returns {boolean}
-*/
-function isDateFormat(formatId, template, dateFormatDetectionCache) {
-	var cachedResult = dateFormatDetectionCache[formatId];
-	if (cachedResult === void 0) return dateFormatDetectionCache[formatId] = isDateFormatTemplate(template);
-	return cachedResult;
+var tu = /;@$/, nu = /[^a-z0#\?%]+/;
+function ru(e, t, n) {
+	var r = n[e];
+	return r === void 0 ? n[e] = iu(t) : r;
 }
-/**
-* XLSX standard does have "d" type for dates, but it's not commonly used.
-* Instead, `.xlsx` files use "n" type for storing both numbers and dates (as timestamps).
-* So how does one tell if a cell value should be interpreted as a number or as a date?
-* The answer is in the "format" that is used to "format" the cell value: if it's
-* date-specific then it's a date, otherwise it's a number.
-* This function tells if a given number format template represents a date rather than a number.
-* @param {string} numberFormat
-* @returns {boolean}
-*/
-function isDateFormatTemplate(template) {
-	template = template.toLowerCase();
-	template = template.replace(DATE_FORMAT_POSTFIX_THAT_ALLOWS_ANY_ARBITRARY_TEXT_INPUT, "");
-	template = template.replace(/\\./g, " ");
-	return template.split(";").some(isDateFormatSubTemplate);
-	/**
-	* Tells if a given format template formats a date.
-	* @param {string} template
-	* @returns {boolean}
-	*/
-	function isDateFormatSubTemplate(template) {
-		template = template.replace(/"[^"]*"/g, " ");
-		template = template.replace(/(\[?[smhd]{1,2}\]?)[\.\,]00?0?/g, "$1");
-		template = template.replace(/\[([smhd]{1,2})\]/g, "$1");
-		template = template.replace(/\[[^\]]*\]/g, "");
-		var tokens = template.split(DATE_FORMAT_TOKEN_SPLITTER_REG_EXP).filter(function(_) {
-			return _;
+function iu(e) {
+	return e = e.toLowerCase(), e = e.replace(tu, ""), e = e.replace(/\\./g, " "), e.split(";").some(t);
+	function t(e) {
+		e = e.replace(/"[^"]*"/g, " "), e = e.replace(/(\[?[smhd]{1,2}\]?)[\.\,]00?0?/g, "$1"), e = e.replace(/\[([smhd]{1,2})\]/g, "$1"), e = e.replace(/\[[^\]]*\]/g, "");
+		var t = e.split(nu).filter(function(e) {
+			return e;
 		});
-		return tokens.length === 0 ? false : tokens.every(function(token) {
-			return DATE_FORMAT_TEMPLATE_TOKENS.indexOf(token) >= 0;
+		return t.length !== 0 && t.every(function(e) {
+			return au.indexOf(e) >= 0;
 		});
 	}
 }
-var DATE_FORMAT_TEMPLATE_TOKENS = [
-	"s",
-	"ss",
-	"m",
-	"mm",
-	"h",
-	"hh",
-	"am",
-	"pm",
-	"a",
-	"p",
-	"d",
-	"dd",
-	"ddd",
-	"dddd",
-	"aaa",
-	"aaaa",
-	"aaaaa",
-	"m",
-	"mm",
-	"mmm",
-	"mmmm",
-	"mmmmm",
-	"y",
-	"yy",
-	"yyyy",
-	"e",
-	"ee",
-	"eeee"
-];
+var au = /* @__PURE__ */ "s.ss.m.mm.h.hh.am.pm.a.p.d.dd.ddd.dddd.aaa.aaaa.aaaaa.m.mm.mmm.mmmm.mmmmm.y.yy.yyyy.e.ee.eeee".split(".");
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/isDateFormatStyle.js
-function isDateFormatStyle(style, defaultDateFormat, shouldGuessDateFormatFromNumberFormatTemplate, dateFormatDetectionCache) {
-	if (!style.numberFormat) return false;
-	if (BUILT_IN_DATE_FORMAT_IDS.indexOf(style.numberFormat.id) >= 0 || defaultDateFormat && style.numberFormat.template === defaultDateFormat || shouldGuessDateFormatFromNumberFormatTemplate && style.numberFormat.template && isDateFormat(style.numberFormat.id, style.numberFormat.template, dateFormatDetectionCache)) return true;
-	return false;
+function ou(e, t, n, r) {
+	return e.numberFormat ? !!(uu.indexOf(e.numberFormat.id) >= 0 || t && e.numberFormat.template === t || n && e.numberFormat.template && ru(e.numberFormat.id, e.numberFormat.template, r)) : !1;
 }
-var LOCALE_INDEPENDENT_BUILT_IN_DATE_FORMAT_IDS = [
+var su = [
 	14,
 	15,
 	16,
@@ -8057,8 +5238,7 @@ var LOCALE_INDEPENDENT_BUILT_IN_DATE_FORMAT_IDS = [
 	45,
 	46,
 	47
-];
-var MAINLAND_CHINESE_OR_TAIWANESE_LOCALE_BUILT_IN_DATE_FORMAT_IDS = [
+], cu = [
 	27,
 	28,
 	29,
@@ -8078,8 +5258,7 @@ var MAINLAND_CHINESE_OR_TAIWANESE_LOCALE_BUILT_IN_DATE_FORMAT_IDS = [
 	56,
 	57,
 	58
-];
-var JAPANESE_OR_KOREAN_LOCALE_BUILT_IN_DATE_FORMAT_IDS = [
+], lu = [
 	27,
 	28,
 	29,
@@ -8099,9 +5278,8 @@ var JAPANESE_OR_KOREAN_LOCALE_BUILT_IN_DATE_FORMAT_IDS = [
 	56,
 	57,
 	58
-];
-var BUILT_IN_DATE_FORMAT_IDS = LOCALE_INDEPENDENT_BUILT_IN_DATE_FORMAT_IDS.concat(MAINLAND_CHINESE_OR_TAIWANESE_LOCALE_BUILT_IN_DATE_FORMAT_IDS).concat(JAPANESE_OR_KOREAN_LOCALE_BUILT_IN_DATE_FORMAT_IDS.filter(function(numberFormatId) {
-	return MAINLAND_CHINESE_OR_TAIWANESE_LOCALE_BUILT_IN_DATE_FORMAT_IDS.indexOf(numberFormatId) < 0;
+], uu = su.concat(cu).concat(lu.filter(function(e) {
+	return cu.indexOf(e) < 0;
 })).concat([
 	71,
 	72,
@@ -8114,301 +5292,227 @@ var BUILT_IN_DATE_FORMAT_IDS = LOCALE_INDEPENDENT_BUILT_IN_DATE_FORMAT_IDS.conca
 	79,
 	80,
 	81
-].filter(function(numberFormatId) {
-	return MAINLAND_CHINESE_OR_TAIWANESE_LOCALE_BUILT_IN_DATE_FORMAT_IDS.indexOf(numberFormatId) < 0;
-}).filter(function(numberFormatId) {
-	return JAPANESE_OR_KOREAN_LOCALE_BUILT_IN_DATE_FORMAT_IDS.indexOf(numberFormatId) < 0;
+].filter(function(e) {
+	return cu.indexOf(e) < 0;
+}).filter(function(e) {
+	return lu.indexOf(e) < 0;
 }));
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseCell.js
-function _slicedToArray$1(arr, i) {
-	return _arrayWithHoles$1(arr) || _iterableToArrayLimit$1(arr, i) || _unsupportedIterableToArray$2(arr, i) || _nonIterableRest$1();
+function du(e, t) {
+	return gu(e) || hu(e, t) || pu(e, t) || fu();
 }
-function _nonIterableRest$1() {
-	throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+function fu() {
+	throw TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
-function _unsupportedIterableToArray$2(o, minLen) {
-	if (!o) return;
-	if (typeof o === "string") return _arrayLikeToArray$2(o, minLen);
-	var n = Object.prototype.toString.call(o).slice(8, -1);
-	if (n === "Object" && o.constructor) n = o.constructor.name;
-	if (n === "Map" || n === "Set") return Array.from(o);
-	if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray$2(o, minLen);
-}
-function _arrayLikeToArray$2(arr, len) {
-	if (len == null || len > arr.length) len = arr.length;
-	for (var i = 0, arr2 = new Array(len); i < len; i++) arr2[i] = arr[i];
-	return arr2;
-}
-function _iterableToArrayLimit$1(r, l) {
-	var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
-	if (null != t) {
-		var e, n, i, u, a = [], f = !0, o = !1;
-		try {
-			if (i = (t = t.call(r)).next, 0 === l) {
-				if (Object(t) !== t) return;
-				f = !1;
-			} else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
-		} catch (r) {
-			o = !0, n = r;
-		} finally {
-			try {
-				if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return;
-			} finally {
-				if (o) throw n;
-			}
-		}
-		return a;
+function pu(e, t) {
+	if (e) {
+		if (typeof e == "string") return mu(e, t);
+		var n = Object.prototype.toString.call(e).slice(8, -1);
+		if (n === "Object" && e.constructor && (n = e.constructor.name), n === "Map" || n === "Set") return Array.from(e);
+		if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return mu(e, t);
 	}
 }
-function _arrayWithHoles$1(arr) {
-	if (Array.isArray(arr)) return arr;
+function mu(e, t) {
+	(t == null || t > e.length) && (t = e.length);
+	for (var n = 0, r = Array(t); n < t; n++) r[n] = e[n];
+	return r;
 }
-var EMPTY_CELL = [null, null];
-/**
-* Parses a cell from the info extracted from XML.
-* @param {string} [t] — `<c t/>` attribute value (cell type). One of: b (Boolean), e (Error), n (Number), d (Date), s (String).
-* @param {string} [s] — `<c s/>` attribute value (formatting style ID). When present, should be a stringified zero-based index of the formatting style for a numberic cell.
-* @param {string} [v] — `<v/>` element text content (value). Will be `undefined` if the `<v/>` element absent. Will be an empty string `""` if the `<v/>` element is present but is empty.
-* @param {string} [inlineString] — Inline string value.
-* @param {any[]} parameters
-* @returns {[string|null,string|number|boolean|null] | string} Either `[type, value]` or `error`, where `value` is the cell value, `type` depends on the type of `value` and could be one of: 's' (string), 'b' (boolean), 'n' (number string), 'd' (date timestamp), 'e' (formula cell error), `null` (null); `error` is an error message: `VALUE_MISSING`, `VALUE_INVALID`, `FORMAT_INVALID`, `TYPE_INVALID`.
-*/
-function parseCell(t, s, v, inlineString, _ref) {
-	var _ref2 = _slicedToArray$1(_ref, 7), sharedStrings = _ref2[0], styles = _ref2[1], epoch1904 = _ref2[2], dateFormatDetectionCache = _ref2[3], defaultDateFormat = _ref2[4], dateTemplateParser = _ref2[5], parseNumberCustom = _ref2[6];
-	switch (t || "n") {
-		case "str":
-			if (v === void 0) return "VALUE_MISSING";
-			if (!v) return EMPTY_CELL;
-			return ["s", v];
-		case "inlineStr":
-			if (inlineString === void 0) return "VALUE_MISSING";
-			return ["s", inlineString];
+function hu(e, t) {
+	var n = e == null ? null : typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n != null) {
+		var r, i, a, o, s = [], c = !0, l = !1;
+		try {
+			if (a = (n = n.call(e)).next, t === 0) {
+				if (Object(n) !== n) return;
+				c = !1;
+			} else for (; !(c = (r = a.call(n)).done) && (s.push(r.value), s.length !== t); c = !0);
+		} catch (e) {
+			l = !0, i = e;
+		} finally {
+			try {
+				if (!c && n.return != null && (o = n.return(), Object(o) !== o)) return;
+			} finally {
+				if (l) throw i;
+			}
+		}
+		return s;
+	}
+}
+function gu(e) {
+	if (Array.isArray(e)) return e;
+}
+var _u = [null, null];
+function vu(e, t, n, r, i) {
+	var a = du(i, 7), o = a[0], s = a[1], c = a[2], l = a[3], u = a[4], d = a[5], f = a[6];
+	switch (e || "n") {
+		case "str": return n === void 0 ? "VALUE_MISSING" : n ? ["s", n] : _u;
+		case "inlineStr": return r === void 0 ? "VALUE_MISSING" : ["s", r];
 		case "s":
-			if (!v) return "VALUE_MISSING";
-			var sharedStringIndex = Number(v);
-			if (isNaN(sharedStringIndex) || sharedStrings[sharedStringIndex] === void 0) return "VALUE_INVALID";
-			return ["s", sharedStrings[sharedStringIndex]];
-		case "b":
-			if (!v) return "VALUE_MISSING";
-			if (v === "1") return ["b", true];
-			if (v === "0") return ["b", false];
-			return "VALUE_INVALID";
-		case "e":
-			if (!v) return "VALUE_MISSING";
-			return ["e", v];
+			if (!n) return "VALUE_MISSING";
+			var p = Number(n);
+			return isNaN(p) || o[p] === void 0 ? "VALUE_INVALID" : ["s", o[p]];
+		case "b": return n ? n === "1" ? ["b", !0] : n === "0" ? ["b", !1] : "VALUE_INVALID" : "VALUE_MISSING";
+		case "e": return n ? ["e", n] : "VALUE_MISSING";
 		case "d":
-			if (!v) return EMPTY_CELL;
-			var parsedDate = new Date(v);
-			if (isNaN(parsedDate.valueOf())) return "VALUE_INVALID";
-			return ["d", parsedDate.getTime()];
+			if (!n) return _u;
+			var m = new Date(n);
+			return isNaN(m.valueOf()) ? "VALUE_INVALID" : ["d", m.getTime()];
 		case "n":
-			if (!v) return EMPTY_CELL;
-			if (s) {
-				var styleId = Number(s);
-				if (isNaN(styleId) || styles[styleId] === void 0) return "FORMAT_INVALID";
-				if (isDateFormatStyle(styles[styleId], defaultDateFormat, dateTemplateParser, dateFormatDetectionCache)) {
-					var timestamp = Number(v);
-					if (isNaN(timestamp)) return "VALUE_INVALID";
-					return ["d", parseExcelTimestamp(timestamp, epoch1904)];
+			if (!n) return _u;
+			if (t) {
+				var h = Number(t);
+				if (isNaN(h) || s[h] === void 0) return "FORMAT_INVALID";
+				if (ou(s[h], u, d, l)) {
+					var g = Number(n);
+					return isNaN(g) ? "VALUE_INVALID" : ["d", eu(g, c)];
 				}
 			}
-			if (parseNumberCustom) return ["n", v];
-			var number = Number(v);
-			if (isNaN(number)) return "VALUE_INVALID";
-			return ["n", number];
+			if (f) return ["n", n];
+			var _ = Number(n);
+			return isNaN(_) ? "VALUE_INVALID" : ["n", _];
 		default: return "TYPE_INVALID";
 	}
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseCellAddress.js
-/**
-* Parses cell address into a row number and a column number.
-* Examples: "A1" → [1,1], "B2" → [2,2], "AA2091" → [2091, 27], "R988" → [988, 18].
-* @param {string} cellAddress
-* @returns {number[]} Returns `[rowNumber, columnNumber]`
-*/
-function parseCellAddress(cellAddress) {
-	var columnNumber = 0;
-	var i = 0;
-	while (i < cellAddress.length) {
-		var charCode = cellAddress.charCodeAt(i);
-		if (charCode >= 48 && charCode <= 57) {
-			var rowNumber = Number(cellAddress.slice(i));
-			if (isNaN(rowNumber)) invalidCellAddress(cellAddress);
-			return [rowNumber, columnNumber];
+function yu(e) {
+	for (var t = 0, n = 0; n < e.length;) {
+		var r = e.charCodeAt(n);
+		if (r >= 48 && r <= 57) {
+			var i = Number(e.slice(n));
+			return isNaN(i) && bu(e), [i, t];
 		}
-		columnNumber *= 26;
-		columnNumber += cellAddress.charCodeAt(i) - 64;
-		i++;
+		t *= 26, t += e.charCodeAt(n) - 64, n++;
 	}
-	invalidCellAddress(cellAddress);
+	bu(e);
 }
-function invalidCellAddress(cellAddress) {
-	throw new Error("<c r=\"".concat(cellAddress, "\">"));
+function bu(e) {
+	throw Error(`<c r="${e}">`);
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/xlsx/parseSheet.js
-function _slicedToArray(arr, i) {
-	return _arrayWithHoles(arr) || _iterableToArrayLimit(arr, i) || _unsupportedIterableToArray$1(arr, i) || _nonIterableRest();
+function xu(e, t) {
+	return wu(e) || Cu(e, t) || Eu(e, t) || Su();
 }
-function _nonIterableRest() {
-	throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+function Su() {
+	throw TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
-function _iterableToArrayLimit(r, l) {
-	var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"];
-	if (null != t) {
-		var e, n, i, u, a = [], f = !0, o = !1;
+function Cu(e, t) {
+	var n = e == null ? null : typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n != null) {
+		var r, i, a, o, s = [], c = !0, l = !1;
 		try {
-			if (i = (t = t.call(r)).next, 0 === l) {
-				if (Object(t) !== t) return;
-				f = !1;
-			} else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0);
-		} catch (r) {
-			o = !0, n = r;
+			if (a = (n = n.call(e)).next, t === 0) {
+				if (Object(n) !== n) return;
+				c = !1;
+			} else for (; !(c = (r = a.call(n)).done) && (s.push(r.value), s.length !== t); c = !0);
+		} catch (e) {
+			l = !0, i = e;
 		} finally {
 			try {
-				if (!f && null != t["return"] && (u = t["return"](), Object(u) !== u)) return;
+				if (!c && n.return != null && (o = n.return(), Object(o) !== o)) return;
 			} finally {
-				if (o) throw n;
+				if (l) throw i;
 			}
 		}
-		return a;
+		return s;
 	}
 }
-function _arrayWithHoles(arr) {
-	if (Array.isArray(arr)) return arr;
+function wu(e) {
+	if (Array.isArray(e)) return e;
 }
-function _createForOfIteratorHelperLoose$1(o, allowArrayLike) {
-	var it = typeof Symbol !== "undefined" && o[Symbol.iterator] || o["@@iterator"];
-	if (it) return (it = it.call(o)).next.bind(it);
-	if (Array.isArray(o) || (it = _unsupportedIterableToArray$1(o)) || allowArrayLike && o && typeof o.length === "number") {
-		if (it) o = it;
-		var i = 0;
+function Tu(e, t) {
+	var n = typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n) return (n = n.call(e)).next.bind(n);
+	if (Array.isArray(e) || (n = Eu(e)) || t && e && typeof e.length == "number") {
+		n && (e = n);
+		var r = 0;
 		return function() {
-			if (i >= o.length) return { done: true };
-			return {
-				done: false,
-				value: o[i++]
+			return r >= e.length ? { done: !0 } : {
+				done: !1,
+				value: e[r++]
 			};
 		};
 	}
-	throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+	throw TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
 }
-function _unsupportedIterableToArray$1(o, minLen) {
-	if (!o) return;
-	if (typeof o === "string") return _arrayLikeToArray$1(o, minLen);
-	var n = Object.prototype.toString.call(o).slice(8, -1);
-	if (n === "Object" && o.constructor) n = o.constructor.name;
-	if (n === "Map" || n === "Set") return Array.from(o);
-	if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray$1(o, minLen);
+function Eu(e, t) {
+	if (e) {
+		if (typeof e == "string") return Du(e, t);
+		var n = Object.prototype.toString.call(e).slice(8, -1);
+		if (n === "Object" && e.constructor && (n = e.constructor.name), n === "Map" || n === "Set") return Array.from(e);
+		if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return Du(e, t);
+	}
 }
-function _arrayLikeToArray$1(arr, len) {
-	if (len == null || len > arr.length) len = arr.length;
-	for (var i = 0, arr2 = new Array(len); i < len; i++) arr2[i] = arr[i];
-	return arr2;
+function Du(e, t) {
+	(t == null || t > e.length) && (t = e.length);
+	for (var n = 0, r = Array(t); n < t; n++) r[n] = e[n];
+	return r;
 }
-var EMPTY_CELL_VALUE = null;
-/**
-* Parses a `sheet.xml` file.
-* @param {string} content
-* @param {function} parseXml — SAX XML parser.
-* @param {object} options
-* @returns {Promise<SheetData>}
-*/
-function parseSheet(content, parseXml, _ref) {
-	var sharedStrings = _ref.sharedStrings, styles = _ref.styles, epoch1904 = _ref.epoch1904, dateFormatDetectionCache = _ref.dateFormatDetectionCache, options = _ref.options;
-	var parseCellParameters = [
-		sharedStrings,
-		styles,
-		epoch1904,
-		dateFormatDetectionCache,
-		options.dateFormat,
-		options.smartDateParser !== false,
-		options.parseNumber
-	];
-	var rows = [];
-	var errors = [];
-	var state = createInitialState();
-	return parseXml(content, state, onOpenTag, onCloseTag, onText, onProgress).then(function() {
-		var _state$sheetData = state.sheetData, rowCount = _state$sheetData.rowCount, columnCount = _state$sheetData.columnCount, dataRowCount = _state$sheetData.dataRowCount, dataColumnCount = _state$sheetData.dataColumnCount;
-		if (dataRowCount < rowCount) rows = rows.slice(0, dataRowCount);
-		if (dataColumnCount < columnCount) {
-			var i = 0;
-			while (i < rows.length) {
-				if (rows[i].length > dataColumnCount) rows[i] = rows[i].slice(0, dataColumnCount);
-				i++;
-			}
-		}
-		for (var _iterator = _createForOfIteratorHelperLoose$1(rows), _step; !(_step = _iterator()).done;) {
-			var row = _step.value;
-			while (row.length < dataColumnCount) row.push(EMPTY_CELL_VALUE);
-		}
-		return rows;
+var Ou = null;
+function ku(e, t, n) {
+	var r = n.sharedStrings, i = n.styles, a = n.epoch1904, o = n.dateFormatDetectionCache, s = n.options, c = [
+		r,
+		i,
+		a,
+		o,
+		s.dateFormat,
+		s.smartDateParser !== !1,
+		s.parseNumber
+	], l = [], u = [], d = f();
+	return t(e, d, y, b, x, v).then(function() {
+		var e = d.sheetData, t = e.rowCount, n = e.columnCount, r = e.dataRowCount, i = e.dataColumnCount;
+		if (r < t && (l = l.slice(0, r)), i < n) for (var a = 0; a < l.length;) l[a].length > i && (l[a] = l[a].slice(0, i)), a++;
+		for (var o = Tu(l), s; !(s = o()).done;) for (var c = s.value; c.length < i;) c.push(Ou);
+		return l;
 	});
-	function createInitialState() {
+	function f() {
 		return {
 			dimension: void 0,
 			sheetData: void 0
 		};
 	}
-	function getRowsFromState(state) {
-		return state.sheetData.rows;
+	function p(e) {
+		return e.sheetData.rows;
 	}
-	function setRowsInState(state, rows) {
-		state.sheetData.rowIndexShift += state.sheetData.rows.length - rows.length;
-		state.sheetData.rows = rows;
+	function m(e, t) {
+		e.sheetData.rowIndexShift += e.sheetData.rows.length - t.length, e.sheetData.rows = t;
 	}
-	function getErrorsFromState(state) {
-		return state.sheetData.errors;
+	function h(e) {
+		return e.sheetData.errors;
 	}
-	function setErrorsInState(state, errors) {
-		state.sheetData.errors = errors;
+	function g(e, t) {
+		e.sheetData.errors = t;
 	}
-	function throwInvalidCellError(_ref2) {
-		var row = _ref2.row, column = _ref2.column, error = _ref2.error;
-		throw new InvalidSpreadsheetError("<c/> at row ".concat(row, ", col ").concat(column, ": ").concat(error));
+	function _(e) {
+		var t = e.row, n = e.column, r = e.error;
+		throw new Hs(`<c/> at row ${t}, col ${n}: ${r}`);
 	}
-	function onProgress(end) {
-		if (!state.sheetData) return;
-		var rowsRead = getRowsFromState(state);
-		var errorsEncountered = getErrorsFromState(state);
-		if (end) {
-			rows = rows.concat(rowsRead);
-			errors = errors.concat(errorsEncountered);
-			if (errors.length > 0) throwInvalidCellError(errors[0]);
-		} else if (rowsRead.length > 1) {
-			var finalizedRows = rowsRead.slice(0, -1);
-			rows = rows.concat(finalizedRows);
-			errors = errors.concat(errorsEncountered);
-			setRowsInState(state, rowsRead.slice(-1));
-			setErrorsInState(state, []);
+	function v(e) {
+		if (d.sheetData) {
+			var t = p(d), n = h(d);
+			if (e) l = l.concat(t), u = u.concat(n), u.length > 0 && _(u[0]);
+			else if (t.length > 1) {
+				var r = t.slice(0, -1);
+				l = l.concat(r), u = u.concat(n), m(d, t.slice(-1)), g(d, []);
+			}
 		}
 	}
-	function onOpenTag(tagName, attributes, state) {
-		if (tagName === "dimension") state.dimension = parseSheetDimensionRef(attributes.ref);
-		else if (tagName === "sheetData") state.sheetData = createInitialStateInSheetData();
-		else if (state.sheetData) onOpenTagInSheetData(tagName, attributes, state.sheetData);
+	function y(e, t, n) {
+		e === "dimension" ? n.dimension = ee(t.ref) : e === "sheetData" ? n.sheetData = S() : n.sheetData && C(e, t, n.sheetData);
 	}
-	function onCloseTag(tagName, state) {
-		if (state.sheetData) onCloseTagInSheetData(tagName, state.sheetData);
+	function b(e, t) {
+		t.sheetData && w(e, t.sheetData);
 	}
-	function onText(text, state) {
-		if (state.sheetData) onTextInSheetData(text, state.sheetData);
+	function x(e, t) {
+		t.sheetData && T(e, t.sheetData);
 	}
-	/**
-	* Sheet "dimension" defines the spreadsheet area containing all non-empty cells.
-	* Any cells outside the "dimension" are considered empty and should be ignored.
-	* https://docs.microsoft.com/en-us/dotnet/api/documentformat.openxml.spreadsheet.sheetdimension?view=openxml-2.8.1
-	* @param {string} `ref` — The value of `<dimension ref/>` attribute.
-	* @returns {[[number,number],[number,number]]} `undefined` or `[{ row, column }, { row, column }]` — "From row number and column number to row number and column number".
-	*/
-	function parseSheetDimensionRef(ref) {
-		var dimensions = ref.split(":").map(parseCellAddress);
-		if (dimensions.length === 1) dimensions = [dimensions[0], dimensions[0]];
-		return dimensions;
+	function ee(e) {
+		var t = e.split(":").map(yu);
+		return t.length === 1 && (t = [t[0], t[0]]), t;
 	}
-	function createInitialStateInSheetData() {
+	function S() {
 		return {
 			c: void 0,
 			rows: [],
@@ -8423,176 +5527,90 @@ function parseSheet(content, parseXml, _ref) {
 			errors: []
 		};
 	}
-	function onOpenTagInSheetData(tagName, attributes, state) {
-		if (tagName === "row") {
-			if (attributes.r) state.rowNumber = Number(attributes.r);
-			state.row = [];
-		} else if (tagName === "c") {
-			state.c = createInitialStateInCell();
-			state.c.attributes = attributes;
-		} else if (state.c) onOpenTagInCell(tagName, attributes, state.c);
+	function C(e, t, n) {
+		e === "row" ? (t.r && (n.rowNumber = Number(t.r)), n.row = []) : e === "c" ? (n.c = te(), n.c.attributes = t) : n.c && A(e, t, n.c);
 	}
-	function onCloseTagInSheetData(tagName, state) {
-		if (tagName === "row") {
-			if (state.rowNumber) {
-				var previousRowNumber = state.rowIndexShift + state.rows.length;
-				if (state.rowNumber <= previousRowNumber) throw new InvalidSpreadsheetError("Out-of-place <row/> number ".concat(state.rowNumber, " follows <row/> number ").concat(previousRowNumber));
-				while (state.rowNumber > state.rowIndexShift + state.rows.length + 1) state.rows.push([]);
+	function w(e, t) {
+		if (e === "row") {
+			if (t.rowNumber) {
+				var n = t.rowIndexShift + t.rows.length;
+				if (t.rowNumber <= n) throw new Hs(`Out-of-place <row/> number ${t.rowNumber} follows <row/> number ${n}`);
+				for (; t.rowNumber > t.rowIndexShift + t.rows.length + 1;) t.rows.push([]);
 			}
-			state.rows.push(state.row);
-			if (state.row.length > 0) state.dataRowCount = state.rowNumber;
-			if (state.rowNumber > state.rowCount) state.rowCount = state.rowNumber;
-			state.row = void 0;
-			state.rowNumber = void 0;
-		} else if (tagName === "c") {
-			var cell = parseCellFromXmlData(state.c);
-			if (cell.row < state.cursor[0] || cell.row === state.cursor[0] && cell.column <= state.cursor[1]) throw new InvalidSpreadsheetError("Out-of-place <c/> at row ".concat(cell.row, " col ").concat(cell.column, " follows <c/> at row ").concat(state.cursor[0], " col ").concat(state.cursor[1]));
-			state.cursor[0] = cell.row;
-			state.cursor[1] = cell.column;
-			if (!state.rowNumber) state.rowNumber = cell.row;
-			if (cell.error) {
-				if (THROW_ON_FIRST_CELL_ERROR) throwInvalidCellError(cell);
-				state.errors.push(cell);
-			} else if (cell.value !== EMPTY_CELL_VALUE) {
-				while (cell.column > state.row.length + 1) state.row.push(EMPTY_CELL_VALUE);
-				state.row.push(cell.value);
-				if (cell.column > state.dataColumnCount) state.dataColumnCount = cell.column;
+			t.rows.push(t.row), t.row.length > 0 && (t.dataRowCount = t.rowNumber), t.rowNumber > t.rowCount && (t.rowCount = t.rowNumber), t.row = void 0, t.rowNumber = void 0;
+		} else if (e === "c") {
+			var r = E(t.c);
+			if (r.row < t.cursor[0] || r.row === t.cursor[0] && r.column <= t.cursor[1]) throw new Hs(`Out-of-place <c/> at row ${r.row} col ${r.column} follows <c/> at row ${t.cursor[0]} col ${t.cursor[1]}`);
+			if (t.cursor[0] = r.row, t.cursor[1] = r.column, t.rowNumber ||= r.row, r.error) j && _(r), t.errors.push(r);
+			else if (r.value !== Ou) {
+				for (; r.column > t.row.length + 1;) t.row.push(Ou);
+				t.row.push(r.value), r.column > t.dataColumnCount && (t.dataColumnCount = r.column);
 			}
-			if (cell.column > state.columnCount) state.columnCount = cell.column;
-			state.c = void 0;
-		} else if (state.c) onCloseTagInCell(tagName, state.c);
+			r.column > t.columnCount && (t.columnCount = r.column), t.c = void 0;
+		} else t.c && ne(e, t.c);
 	}
-	function onTextInSheetData(text, state) {
-		if (state.c) onTextInCell(text, state.c);
+	function T(e, t) {
+		t.c && re(e, t.c);
 	}
-	/**
-	* Parses the XML values of a `<c/>` element into an object representing a cell value.
-	* @param {object} — `{ attributes: Record<string,string>, inlineString?: string, vText?: string }`. If `<v/>` element is present but is empty, `vText` will be an empty string. If `<v/>` element is absent, `vText` will be `undefined`.
-	* @returns {object} Either `{ row: number, column: number, error: string }` or `{ row: number, column: number, value: string|number|boolean|null }`
-	*/
-	function parseCellFromXmlData(_ref3) {
-		var attributes = _ref3.attributes, inlineString = _ref3.inlineString, vText = _ref3.vText;
-		var _parseCellAddress2 = _slicedToArray(parseCellAddress(attributes.r), 2), row = _parseCellAddress2[0], column = _parseCellAddress2[1];
-		var errorOrTypeAndValue = parseCellAndTrimValue(attributes.t, attributes.s, vText, inlineString, parseCellParameters, options.trim !== false);
-		if (typeof errorOrTypeAndValue === "string") return {
-			row,
-			column,
-			error: errorOrTypeAndValue
-		};
-		return {
-			row,
-			column,
-			value: parseCellValue(errorOrTypeAndValue[1], errorOrTypeAndValue[0])
+	function E(e) {
+		var t = e.attributes, n = e.inlineString, r = e.vText, i = xu(yu(t.r), 2), a = i[0], o = i[1], l = D(t.t, t.s, r, n, c, s.trim !== !1);
+		return typeof l == "string" ? {
+			row: a,
+			column: o,
+			error: l
+		} : {
+			row: a,
+			column: o,
+			value: k(l[1], l[0])
 		};
 	}
-	/**
-	* Parses a cell from the info extracted from the cell XML.
-	* If the cell is of type string, it trims the value (by default).
-	*
-	* Receives same arguments as `parseCell()` function, with an additional argument
-	* `trimStrings: boolean` which tells if it should trim any string values.
-	*
-	* Produces same result as `parseCell()` function, except for cells of type "e".
-	*/
-	function parseCellAndTrimValue(t, s, v, inlineString, parameters, trimStrings) {
-		var errorOrTypeAndValue = parseCellWithRepairAbility(t, s, v, inlineString, parameters);
-		if (Array.isArray(errorOrTypeAndValue) && errorOrTypeAndValue[0] === "s") {
-			if (trimStrings) errorOrTypeAndValue[1] = errorOrTypeAndValue[1].trim();
-			if (errorOrTypeAndValue[1] === "") return EMPTY_CELL;
-		}
-		return errorOrTypeAndValue;
+	function D(e, t, n, r, i, a) {
+		var o = O(e, t, n, r, i);
+		return Array.isArray(o) && o[0] === "s" && (a && (o[1] = o[1].trim()), o[1] === "") ? _u : o;
 	}
-	/**
-	* Parses cell value and optionally repairs any repairable errors.
-	* Receives same arguments as `parseCell()` function.
-	* Produces same result as `parseCell()` function, except for cells of type "e".
-	*/
-	function parseCellWithRepairAbility(t, s, v, inlineString, parameters) {
-		var errorOrTypeAndValue = parseCell(t, s, v, inlineString, parameters);
-		if (errorOrTypeAndValue === "VALUE_MISSING") switch (t || "n") {
+	function O(e, t, n, r, i) {
+		var a = vu(e, t, n, r, i);
+		if (a === "VALUE_MISSING") switch (e || "n") {
 			case "str":
 			case "inlineStr":
 			case "s":
-			case "b": return EMPTY_CELL;
+			case "b": return _u;
 		}
-		if (t === "e") return EMPTY_CELL;
-		return errorOrTypeAndValue;
+		return e === "e" ? _u : a;
 	}
-	/**
-	* For certain types of cell, it transforms the value.
-	* Specifically, for cells of type "n" or "d", it transforms the value to `Number` or `Date` respectively.
-	*
-	* The reason it is done separately is because before this function is called,
-	* the cells are easily "serializable". And after this function is called,
-	* some of the cells' `value` properties become instances of `Date` class or any other class,
-	* such as `BigInt`, serializing which would require additional manual steps to be performed.
-	* Serializing cells could be utilized in case of "transferring" data between workers
-	* with a `transferList`, argument which could hypothetically result in better performance
-	* and less time being blocked by the "synchronous" JSON serialization.
-	*
-	* @param {string|number|boolean|null} value
-	* @param {string} type — One of: "s", "n", "d", "b", "-"
-	* @return {string|ParsedNumber|Date|boolean|null}
-	*/
-	function parseCellValue(value, type) {
-		if (type === "n") {
-			if (options.parseNumber) return options.parseNumber(value);
-			return value;
-		} else if (type === "d") return new Date(value);
-		else return value;
+	function k(e, t) {
+		return t === "n" ? s.parseNumber ? s.parseNumber(e) : e : t === "d" ? new Date(e) : e;
 	}
-	function createInitialStateInCell() {
+	function te() {
 		return {
-			v: false,
-			is: false,
-			t: false,
-			r: false,
-			rPh: false,
+			v: !1,
+			is: !1,
+			t: !1,
+			r: !1,
+			rPh: !1,
 			vText: void 0,
 			inlineString: void 0,
 			attributes: void 0
 		};
 	}
-	function onOpenTagInCell(tagName, attributes, state) {
-		if (tagName === "v") state.v = true;
-		else if (tagName === "is") {
-			state.is = true;
-			state.inlineString = "";
-		} else if (tagName === "t") state.t = true;
-		else if (tagName === "r") state.r = true;
-		else if (tagName === "rPh") state.rPh = true;
+	function A(e, t, n) {
+		e === "v" ? n.v = !0 : e === "is" ? (n.is = !0, n.inlineString = "") : e === "t" ? n.t = !0 : e === "r" ? n.r = !0 : e === "rPh" && (n.rPh = !0);
 	}
-	function onCloseTagInCell(tagName, state) {
-		if (tagName === "v") {
-			state.v = false;
-			state.vText || (state.vText = "");
-		} else if (tagName === "is") state.is = false;
-		else if (tagName === "t") state.t = false;
-		else if (tagName === "r") state.r = false;
-		else if (tagName === "rPh") state.rPh = false;
+	function ne(e, t) {
+		e === "v" ? (t.v = !1, t.vText ||= "") : e === "is" ? t.is = !1 : e === "t" ? t.t = !1 : e === "r" ? t.r = !1 : e === "rPh" && (t.rPh = !1);
 	}
-	function onTextInCell(text, state) {
-		if (state.v) state.vText = text;
-		else if (state.is) {
-			if (state.rPh) {} else if (state.t) {
-				if (state.r) state.inlineString += text;
-				else state.inlineString = text;
-			}
-		}
+	function re(e, t) {
+		t.v ? t.vText = e : t.is && (t.rPh || t.t && (t.r ? t.inlineString += e : t.inlineString = e));
 	}
-	var THROW_ON_FIRST_CELL_ERROR;
+	var j;
 }
 //#endregion
 //#region node_modules/fflate/esm/index.mjs
-var require$1 = createRequire$1("/");
-var _a;
+var Au = P("/"), ju;
 try {
-	_a = require$1("worker_threads"), _a.Worker, _a.isMarkedAsUntransferable;
-} catch (e) {}
-var u8 = Uint8Array;
-var u16 = Uint16Array;
-var i32 = Int32Array;
-var fleb = new u8([
+	ju = Au("worker_threads"), ju.Worker, ju.isMarkedAsUntransferable;
+} catch {}
+var Mu = Uint8Array, Nu = Uint16Array, Pu = Int32Array, Fu = new Mu([
 	0,
 	0,
 	0,
@@ -8625,8 +5643,7 @@ var fleb = new u8([
 	0,
 	0,
 	0
-]);
-var fdeb = new u8([
+]), Iu = new Mu([
 	0,
 	0,
 	0,
@@ -8660,7 +5677,7 @@ var fdeb = new u8([
 	0,
 	0
 ]);
-new u8([
+new Mu([
 	16,
 	17,
 	18,
@@ -8681,43 +5698,29 @@ new u8([
 	1,
 	15
 ]);
-var freb = function(eb, start) {
-	var b = new u16(31);
-	for (var i = 0; i < 31; ++i) b[i] = start += 1 << eb[i - 1];
-	var r = new i32(b[30]);
-	for (var i = 1; i < 30; ++i) for (var j = b[i]; j < b[i + 1]; ++j) r[j] = j - b[i] << 5 | i;
+var Lu = function(e, t) {
+	for (var n = new Nu(31), r = 0; r < 31; ++r) n[r] = t += 1 << e[r - 1];
+	for (var i = new Pu(n[30]), r = 1; r < 30; ++r) for (var a = n[r]; a < n[r + 1]; ++a) i[a] = a - n[r] << 5 | r;
 	return {
-		b,
-		r
+		b: n,
+		r: i
 	};
-};
-var _a = freb(fleb, 2);
-var fl = _a.b;
-var revfl = _a.r;
-fl[28] = 258, revfl[258] = 28;
-var _b = freb(fdeb, 0);
-_b.b;
-_b.r;
-var rev = new u16(32768);
-for (var i = 0; i < 32768; ++i) {
-	var x = (i & 43690) >> 1 | (i & 21845) << 1;
-	x = (x & 52428) >> 2 | (x & 13107) << 2;
-	x = (x & 61680) >> 4 | (x & 3855) << 4;
-	rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+}, ju = Lu(Fu, 2), Ru = ju.b, zu = ju.r;
+Ru[28] = 258, zu[258] = 28;
+var Bu = Lu(Iu, 0);
+Bu.b, Bu.r;
+for (var Vu = new Nu(32768), X = 0; X < 32768; ++X) {
+	var Hu = (X & 43690) >> 1 | (X & 21845) << 1;
+	Hu = (Hu & 52428) >> 2 | (Hu & 13107) << 2, Hu = (Hu & 61680) >> 4 | (Hu & 3855) << 4, Vu[X] = ((Hu & 65280) >> 8 | (Hu & 255) << 8) >> 1;
 }
-var flt = new u8(288);
-for (var i = 0; i < 144; ++i) flt[i] = 8;
-for (var i = 144; i < 256; ++i) flt[i] = 9;
-for (var i = 256; i < 280; ++i) flt[i] = 7;
-for (var i = 280; i < 288; ++i) flt[i] = 8;
-var fdt = new u8(32);
-for (var i = 0; i < 32; ++i) fdt[i] = 5;
-var slc = function(v, s, e) {
-	if (s == null || s < 0) s = 0;
-	if (e == null || e > v.length) e = v.length;
-	return new u8(v.subarray(s, e));
-};
-var ec = [
+for (var Uu = new Mu(288), X = 0; X < 144; ++X) Uu[X] = 8;
+for (var X = 144; X < 256; ++X) Uu[X] = 9;
+for (var X = 256; X < 280; ++X) Uu[X] = 7;
+for (var X = 280; X < 288; ++X) Uu[X] = 8;
+for (var Wu = new Mu(32), X = 0; X < 32; ++X) Wu[X] = 5;
+var Gu = function(e, t, n) {
+	return (t == null || t < 0) && (t = 0), (n == null || n > e.length) && (n = e.length), new Mu(e.subarray(t, n));
+}, Ku = [
 	"unexpected EOF",
 	"invalid block type",
 	"invalid length/literal",
@@ -8732,466 +5735,373 @@ var ec = [
 	"filename too long",
 	"stream finishing",
 	"invalid zip data"
-];
-var err = function(ind, msg, nt) {
-	var e = new Error(msg || ec[ind]);
-	e.code = ind;
-	if (Error.captureStackTrace) Error.captureStackTrace(e, err);
-	if (!nt) throw e;
-	return e;
-};
-var et = /*#__PURE__*/ new u8(0);
-var td = typeof TextDecoder != "undefined" && /*#__PURE__*/ new TextDecoder();
+], qu = function(e, t, n) {
+	var r = Error(t || Ku[e]);
+	if (r.code = e, Error.captureStackTrace && Error.captureStackTrace(r, qu), !n) throw r;
+	return r;
+}, Ju = /*#__PURE__*/ new Mu(0), Yu = typeof TextDecoder < "u" && /*#__PURE__*/ new TextDecoder();
 try {
-	td.decode(et, { stream: true });
-} catch (e) {}
-var dutf8 = function(d) {
-	for (var r = "", i = 0;;) {
-		var c = d[i++];
-		var eb = (c > 127) + (c > 223) + (c > 239);
-		if (i + eb > d.length) return {
-			s: r,
-			r: slc(d, i - 1)
+	Yu.decode(Ju, { stream: !0 });
+} catch {}
+var Xu = function(e) {
+	for (var t = "", n = 0;;) {
+		var r = e[n++], i = (r > 127) + (r > 223) + (r > 239);
+		if (n + i > e.length) return {
+			s: t,
+			r: Gu(e, n - 1)
 		};
-		if (!eb) r += String.fromCharCode(c);
-		else if (eb == 3) c = ((c & 15) << 18 | (d[i++] & 63) << 12 | (d[i++] & 63) << 6 | d[i++] & 63) - 65536, r += String.fromCharCode(55296 | c >> 10, 56320 | c & 1023);
-		else if (eb & 1) r += String.fromCharCode((c & 31) << 6 | d[i++] & 63);
-		else r += String.fromCharCode((c & 15) << 12 | (d[i++] & 63) << 6 | d[i++] & 63);
+		i ? i == 3 ? (r = ((r & 15) << 18 | (e[n++] & 63) << 12 | (e[n++] & 63) << 6 | e[n++] & 63) - 65536, t += String.fromCharCode(55296 | r >> 10, 56320 | r & 1023)) : i & 1 ? t += String.fromCharCode((r & 31) << 6 | e[n++] & 63) : t += String.fromCharCode((r & 15) << 12 | (e[n++] & 63) << 6 | e[n++] & 63) : t += String.fromCharCode(r);
 	}
 };
-/**
-* Converts a Uint8Array to a string
-* @param dat The data to decode to string
-* @param latin1 Whether or not to interpret the data as Latin-1. This should
-*               not need to be true unless encoding to binary string.
-* @returns The original UTF-8/Latin-1 string
-*/
-function strFromU8$1(dat, latin1) {
-	if (latin1) {
-		var r = "";
-		for (var i = 0; i < dat.length; i += 16384) r += String.fromCharCode.apply(null, dat.subarray(i, i + 16384));
-		return r;
-	} else if (td) return td.decode(dat);
-	else {
-		var _a = dutf8(dat), s = _a.s, r = _a.r;
-		if (r.length) err(8);
-		return s;
+function Zu(e, t) {
+	if (t) {
+		for (var n = "", r = 0; r < e.length; r += 16384) n += String.fromCharCode.apply(null, e.subarray(r, r + 16384));
+		return n;
 	}
+	if (Yu) return Yu.decode(e);
+	var i = Xu(e), a = i.s, n = i.r;
+	return n.length && qu(8), a;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/utility/convertValuesFromUint8ArraysToStrings.js
-/**
-* @param {Record<string,Uint8Array} entries
-* @returns {Record<string,string>}
-*/
-function convertValuesFromUint8ArraysToStrings(entries) {
-	checkpoint("convert files to strings");
-	var convertedEntries = {};
-	for (var _i = 0, _Object$keys = Object.keys(entries); _i < _Object$keys.length; _i++) {
-		var key = _Object$keys[_i];
-		convertedEntries[key] = strFromU8(entries[key]);
-	}
-	return convertedEntries;
-}
-/**
-* Converts a Uint8Array to a string
-* @param data The data to decode to string
-* @param latin1 Whether or not to interpret the data as Latin-1. This should
-*               not need to be true unless encoding to binary string.
-* @returns The original UTF-8/Latin-1 string
-*/
-function strFromU8(data) {
-	if (typeof TextDecoder !== "undefined") return new TextDecoder().decode(data);
-	else return strFromU8$1(data);
-}
-//#endregion
-//#region node_modules/read-excel-file/modules/utility/isPromise.js
-function _typeof$2(o) {
-	"@babel/helpers - typeof";
-	return _typeof$2 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$2(o);
-}
-function isPromise(anything) {
-	return _typeof$2(anything) === "object" && typeof anything.then === "function";
-}
-//#endregion
-//#region node_modules/read-excel-file/modules/xlsx/SheetNotFoundError.js
-function _typeof$1(o) {
-	"@babel/helpers - typeof";
-	return _typeof$1 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof$1(o);
-}
-function _defineProperties(target, props) {
-	for (var i = 0; i < props.length; i++) {
-		var descriptor = props[i];
-		descriptor.enumerable = descriptor.enumerable || false;
-		descriptor.configurable = true;
-		if ("value" in descriptor) descriptor.writable = true;
-		Object.defineProperty(target, _toPropertyKey$1(descriptor.key), descriptor);
-	}
-}
-function _createClass(Constructor, protoProps, staticProps) {
-	if (protoProps) _defineProperties(Constructor.prototype, protoProps);
-	if (staticProps) _defineProperties(Constructor, staticProps);
-	Object.defineProperty(Constructor, "prototype", { writable: false });
-	return Constructor;
-}
-function _toPropertyKey$1(arg) {
-	var key = _toPrimitive$1(arg, "string");
-	return _typeof$1(key) === "symbol" ? key : String(key);
-}
-function _toPrimitive$1(input, hint) {
-	if (_typeof$1(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof$1(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
-	}
-	return (hint === "string" ? String : Number)(input);
-}
-function _classCallCheck(instance, Constructor) {
-	if (!(instance instanceof Constructor)) throw new TypeError("Cannot call a class as a function");
-}
-function _inherits(subClass, superClass) {
-	if (typeof superClass !== "function" && superClass !== null) throw new TypeError("Super expression must either be null or a function");
-	subClass.prototype = Object.create(superClass && superClass.prototype, { constructor: {
-		value: subClass,
-		writable: true,
-		configurable: true
-	} });
-	Object.defineProperty(subClass, "prototype", { writable: false });
-	if (superClass) _setPrototypeOf(subClass, superClass);
-}
-function _createSuper(Derived) {
-	var hasNativeReflectConstruct = _isNativeReflectConstruct();
-	return function _createSuperInternal() {
-		var Super = _getPrototypeOf(Derived), result;
-		if (hasNativeReflectConstruct) {
-			var NewTarget = _getPrototypeOf(this).constructor;
-			result = Reflect.construct(Super, arguments, NewTarget);
-		} else result = Super.apply(this, arguments);
-		return _possibleConstructorReturn(this, result);
-	};
-}
-function _possibleConstructorReturn(self, call) {
-	if (call && (_typeof$1(call) === "object" || typeof call === "function")) return call;
-	else if (call !== void 0) throw new TypeError("Derived constructors may only return object or undefined");
-	return _assertThisInitialized(self);
-}
-function _assertThisInitialized(self) {
-	if (self === void 0) throw new ReferenceError("this hasn't been initialised - super() hasn't been called");
-	return self;
-}
-function _wrapNativeSuper(Class) {
-	var _cache = typeof Map === "function" ? /* @__PURE__ */ new Map() : void 0;
-	_wrapNativeSuper = function _wrapNativeSuper(Class) {
-		if (Class === null || !_isNativeFunction(Class)) return Class;
-		if (typeof Class !== "function") throw new TypeError("Super expression must either be null or a function");
-		if (typeof _cache !== "undefined") {
-			if (_cache.has(Class)) return _cache.get(Class);
-			_cache.set(Class, Wrapper);
-		}
-		function Wrapper() {
-			return _construct(Class, arguments, _getPrototypeOf(this).constructor);
-		}
-		Wrapper.prototype = Object.create(Class.prototype, { constructor: {
-			value: Wrapper,
-			enumerable: false,
-			writable: true,
-			configurable: true
-		} });
-		return _setPrototypeOf(Wrapper, Class);
-	};
-	return _wrapNativeSuper(Class);
-}
-function _construct(Parent, args, Class) {
-	if (_isNativeReflectConstruct()) _construct = Reflect.construct.bind();
-	else _construct = function _construct(Parent, args, Class) {
-		var a = [null];
-		a.push.apply(a, args);
-		var instance = new (Function.bind.apply(Parent, a))();
-		if (Class) _setPrototypeOf(instance, Class.prototype);
-		return instance;
-	};
-	return _construct.apply(null, arguments);
-}
-function _isNativeReflectConstruct() {
-	if (typeof Reflect === "undefined" || !Reflect.construct) return false;
-	if (Reflect.construct.sham) return false;
-	if (typeof Proxy === "function") return true;
-	try {
-		Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {}));
-		return true;
-	} catch (e) {
-		return false;
-	}
-}
-function _isNativeFunction(fn) {
-	return Function.toString.call(fn).indexOf("[native code]") !== -1;
-}
-function _setPrototypeOf(o, p) {
-	_setPrototypeOf = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function _setPrototypeOf(o, p) {
-		o.__proto__ = p;
-		return o;
-	};
-	return _setPrototypeOf(o, p);
-}
-function _getPrototypeOf(o) {
-	_getPrototypeOf = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function _getPrototypeOf(o) {
-		return o.__proto__ || Object.getPrototypeOf(o);
-	};
-	return _getPrototypeOf(o);
-}
-var SheetNotFoundError = /*#__PURE__*/ function(_Error) {
-	_inherits(SheetNotFoundError, _Error);
-	var _super = _createSuper(SheetNotFoundError);
-	function SheetNotFoundError(sheet, sheets) {
-		var _this;
-		_classCallCheck(this, SheetNotFoundError);
-		_this = _super.call(this, "Sheet not found: ".concat(typeof sheet === "number" ? sheet + ". Sheet count: " + sheets.length : sheet + ". Available sheets: " + sheets.join(", ")));
-		_this.name = "SheetNotFoundError";
-		_this.sheet = sheet;
-		_this.sheets = sheets;
-		return _this;
-	}
-	return _createClass(SheetNotFoundError);
-}(/*#__PURE__*/ _wrapNativeSuper(Error));
-//#endregion
-//#region node_modules/read-excel-file/modules/xlsx/parseSpreadsheetContents.js
-function _typeof(o) {
-	"@babel/helpers - typeof";
-	return _typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o) {
-		return typeof o;
-	} : function(o) {
-		return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o;
-	}, _typeof(o);
-}
-function _createForOfIteratorHelperLoose(o, allowArrayLike) {
-	var it = typeof Symbol !== "undefined" && o[Symbol.iterator] || o["@@iterator"];
-	if (it) return (it = it.call(o)).next.bind(it);
-	if (Array.isArray(o) || (it = _unsupportedIterableToArray(o)) || allowArrayLike && o && typeof o.length === "number") {
-		if (it) o = it;
-		var i = 0;
-		return function() {
-			if (i >= o.length) return { done: true };
-			return {
-				done: false,
-				value: o[i++]
-			};
-		};
-	}
-	throw new TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
-}
-function _unsupportedIterableToArray(o, minLen) {
-	if (!o) return;
-	if (typeof o === "string") return _arrayLikeToArray(o, minLen);
-	var n = Object.prototype.toString.call(o).slice(8, -1);
-	if (n === "Object" && o.constructor) n = o.constructor.name;
-	if (n === "Map" || n === "Set") return Array.from(o);
-	if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return _arrayLikeToArray(o, minLen);
-}
-function _arrayLikeToArray(arr, len) {
-	if (len == null || len > arr.length) len = arr.length;
-	for (var i = 0, arr2 = new Array(len); i < len; i++) arr2[i] = arr[i];
-	return arr2;
-}
-function ownKeys(e, r) {
-	var t = Object.keys(e);
-	if (Object.getOwnPropertySymbols) {
-		var o = Object.getOwnPropertySymbols(e);
-		r && (o = o.filter(function(r) {
-			return Object.getOwnPropertyDescriptor(e, r).enumerable;
-		})), t.push.apply(t, o);
+function Qu(e) {
+	Rl("convert files to strings");
+	for (var t = {}, n = 0, r = Object.keys(e); n < r.length; n++) {
+		var i = r[n];
+		t[i] = $u(e[i]);
 	}
 	return t;
 }
-function _objectSpread(e) {
-	for (var r = 1; r < arguments.length; r++) {
-		var t = null != arguments[r] ? arguments[r] : {};
-		r % 2 ? ownKeys(Object(t), !0).forEach(function(r) {
-			_defineProperty(e, r, t[r]);
-		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ownKeys(Object(t)).forEach(function(r) {
-			Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r));
+function $u(e) {
+	return typeof TextDecoder < "u" ? new TextDecoder().decode(e) : Zu(e);
+}
+//#endregion
+//#region node_modules/read-excel-file/modules/utility/isPromise.js
+function ed(e) {
+	"@babel/helpers - typeof";
+	return ed = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, ed(e);
+}
+function td(e) {
+	return ed(e) === "object" && typeof e.then == "function";
+}
+//#endregion
+//#region node_modules/read-excel-file/modules/xlsx/SheetNotFoundError.js
+function nd(e) {
+	"@babel/helpers - typeof";
+	return nd = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, nd(e);
+}
+function rd(e, t) {
+	for (var n = 0; n < t.length; n++) {
+		var r = t[n];
+		r.enumerable = r.enumerable || !1, r.configurable = !0, "value" in r && (r.writable = !0), Object.defineProperty(e, ad(r.key), r);
+	}
+}
+function id(e, t, n) {
+	return t && rd(e.prototype, t), n && rd(e, n), Object.defineProperty(e, "prototype", { writable: !1 }), e;
+}
+function ad(e) {
+	var t = od(e, "string");
+	return nd(t) === "symbol" ? t : String(t);
+}
+function od(e, t) {
+	if (nd(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (nd(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
+	}
+	return (t === "string" ? String : Number)(e);
+}
+function sd(e, t) {
+	if (!(e instanceof t)) throw TypeError("Cannot call a class as a function");
+}
+function cd(e, t) {
+	if (typeof t != "function" && t !== null) throw TypeError("Super expression must either be null or a function");
+	e.prototype = Object.create(t && t.prototype, { constructor: {
+		value: e,
+		writable: !0,
+		configurable: !0
+	} }), Object.defineProperty(e, "prototype", { writable: !1 }), t && gd(e, t);
+}
+function ld(e) {
+	var t = md();
+	return function() {
+		var n = _d(e), r;
+		if (t) {
+			var i = _d(this).constructor;
+			r = Reflect.construct(n, arguments, i);
+		} else r = n.apply(this, arguments);
+		return ud(this, r);
+	};
+}
+function ud(e, t) {
+	if (t && (nd(t) === "object" || typeof t == "function")) return t;
+	if (t !== void 0) throw TypeError("Derived constructors may only return object or undefined");
+	return dd(e);
+}
+function dd(e) {
+	if (e === void 0) throw ReferenceError("this hasn't been initialised - super() hasn't been called");
+	return e;
+}
+function fd(e) {
+	var t = typeof Map == "function" ? /* @__PURE__ */ new Map() : void 0;
+	return fd = function(e) {
+		if (e === null || !hd(e)) return e;
+		if (typeof e != "function") throw TypeError("Super expression must either be null or a function");
+		if (t !== void 0) {
+			if (t.has(e)) return t.get(e);
+			t.set(e, n);
+		}
+		function n() {
+			return pd(e, arguments, _d(this).constructor);
+		}
+		return n.prototype = Object.create(e.prototype, { constructor: {
+			value: n,
+			enumerable: !1,
+			writable: !0,
+			configurable: !0
+		} }), gd(n, e);
+	}, fd(e);
+}
+function pd(e, t, n) {
+	return pd = md() ? Reflect.construct.bind() : function(e, t, n) {
+		var r = [null];
+		r.push.apply(r, t);
+		var i = new (Function.bind.apply(e, r))();
+		return n && gd(i, n.prototype), i;
+	}, pd.apply(null, arguments);
+}
+function md() {
+	if (typeof Reflect > "u" || !Reflect.construct || Reflect.construct.sham) return !1;
+	if (typeof Proxy == "function") return !0;
+	try {
+		return Boolean.prototype.valueOf.call(Reflect.construct(Boolean, [], function() {})), !0;
+	} catch {
+		return !1;
+	}
+}
+function hd(e) {
+	return Function.toString.call(e).indexOf("[native code]") !== -1;
+}
+function gd(e, t) {
+	return gd = Object.setPrototypeOf ? Object.setPrototypeOf.bind() : function(e, t) {
+		return e.__proto__ = t, e;
+	}, gd(e, t);
+}
+function _d(e) {
+	return _d = Object.setPrototypeOf ? Object.getPrototypeOf.bind() : function(e) {
+		return e.__proto__ || Object.getPrototypeOf(e);
+	}, _d(e);
+}
+var vd = /*#__PURE__*/ function(e) {
+	cd(n, e);
+	var t = ld(n);
+	function n(e, r) {
+		var i;
+		return sd(this, n), i = t.call(this, `Sheet not found: ${typeof e == "number" ? e + ". Sheet count: " + r.length : e + ". Available sheets: " + r.join(", ")}`), i.name = "SheetNotFoundError", i.sheet = e, i.sheets = r, i;
+	}
+	return id(n);
+}(/*#__PURE__*/ fd(Error));
+//#endregion
+//#region node_modules/read-excel-file/modules/xlsx/parseSpreadsheetContents.js
+function yd(e) {
+	"@babel/helpers - typeof";
+	return yd = typeof Symbol == "function" && typeof Symbol.iterator == "symbol" ? function(e) {
+		return typeof e;
+	} : function(e) {
+		return e && typeof Symbol == "function" && e.constructor === Symbol && e !== Symbol.prototype ? "symbol" : typeof e;
+	}, yd(e);
+}
+function bd(e, t) {
+	var n = typeof Symbol < "u" && e[Symbol.iterator] || e["@@iterator"];
+	if (n) return (n = n.call(e)).next.bind(n);
+	if (Array.isArray(e) || (n = xd(e)) || t && e && typeof e.length == "number") {
+		n && (e = n);
+		var r = 0;
+		return function() {
+			return r >= e.length ? { done: !0 } : {
+				done: !1,
+				value: e[r++]
+			};
+		};
+	}
+	throw TypeError("Invalid attempt to iterate non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.");
+}
+function xd(e, t) {
+	if (e) {
+		if (typeof e == "string") return Sd(e, t);
+		var n = Object.prototype.toString.call(e).slice(8, -1);
+		if (n === "Object" && e.constructor && (n = e.constructor.name), n === "Map" || n === "Set") return Array.from(e);
+		if (n === "Arguments" || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)) return Sd(e, t);
+	}
+}
+function Sd(e, t) {
+	(t == null || t > e.length) && (t = e.length);
+	for (var n = 0, r = Array(t); n < t; n++) r[n] = e[n];
+	return r;
+}
+function Cd(e, t) {
+	var n = Object.keys(e);
+	if (Object.getOwnPropertySymbols) {
+		var r = Object.getOwnPropertySymbols(e);
+		t && (r = r.filter(function(t) {
+			return Object.getOwnPropertyDescriptor(e, t).enumerable;
+		})), n.push.apply(n, r);
+	}
+	return n;
+}
+function wd(e) {
+	for (var t = 1; t < arguments.length; t++) {
+		var n = arguments[t] == null ? {} : arguments[t];
+		t % 2 ? Cd(Object(n), !0).forEach(function(t) {
+			Td(e, t, n[t]);
+		}) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(n)) : Cd(Object(n)).forEach(function(t) {
+			Object.defineProperty(e, t, Object.getOwnPropertyDescriptor(n, t));
 		});
 	}
 	return e;
 }
-function _defineProperty(obj, key, value) {
-	key = _toPropertyKey(key);
-	if (key in obj) Object.defineProperty(obj, key, {
-		value,
-		enumerable: true,
-		configurable: true,
-		writable: true
-	});
-	else obj[key] = value;
-	return obj;
+function Td(e, t, n) {
+	return t = Ed(t), t in e ? Object.defineProperty(e, t, {
+		value: n,
+		enumerable: !0,
+		configurable: !0,
+		writable: !0
+	}) : e[t] = n, e;
 }
-function _toPropertyKey(arg) {
-	var key = _toPrimitive(arg, "string");
-	return _typeof(key) === "symbol" ? key : String(key);
+function Ed(e) {
+	var t = Dd(e, "string");
+	return yd(t) === "symbol" ? t : String(t);
 }
-function _toPrimitive(input, hint) {
-	if (_typeof(input) !== "object" || input === null) return input;
-	var prim = input[Symbol.toPrimitive];
-	if (prim !== void 0) {
-		var res = prim.call(input, hint || "default");
-		if (_typeof(res) !== "object") return res;
-		throw new TypeError("@@toPrimitive must return a primitive value.");
+function Dd(e, t) {
+	if (yd(e) !== "object" || e === null) return e;
+	var n = e[Symbol.toPrimitive];
+	if (n !== void 0) {
+		var r = n.call(e, t || "default");
+		if (yd(r) !== "object") return r;
+		throw TypeError("@@toPrimitive must return a primitive value.");
 	}
-	return (hint === "string" ? String : Number)(input);
+	return (t === "string" ? String : Number)(e);
 }
-/**
-* Reads data from an `.xlsx` file.
-* @param  {function} parseXml — SAX XML parser.
-* @param  {Record<string,Uint8Array>} contents - A map of `.xml` files inside the `.xlsx` file (which itself is just a zipped directory).
-* @param  {object} [options]
-* @return {Promise<Sheet[]>}
-*/
-function parseSpreadsheetContents(parseXml, contents_) {
-	var options = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : {};
-	var contents = convertValuesFromUint8ArraysToStrings(contents_);
-	checkpoint("parse spreadsheet info and file paths");
-	return readFiles(getXmlFilesAtFixedPaths(), contents, parseXml).then(function(_ref) {
-		var spreadsheetInfo = _ref.spreadsheetInfo, filePaths = _ref.filePaths;
-		checkpoint("parse \"shared strings\" and \"styles\"");
-		return readFiles(getXmlFilesAtNonFixedPaths(filePaths), contents, parseXml).then(function(_ref2) {
-			var sharedStrings = _ref2.sharedStrings, styles = _ref2.styles;
-			var sheetRelationIdsToRead = options.sheets ? options.sheets.map(function(sheet) {
-				return getSheetRelationId(sheet, spreadsheetInfo.sheets);
-			}) : spreadsheetInfo.sheets.map(function(_) {
-				return _.relationId;
+function Od(e, t) {
+	var n = arguments.length > 2 && arguments[2] !== void 0 ? arguments[2] : {}, r = Qu(t);
+	return Rl("parse spreadsheet info and file paths"), Fd(Md(), r, e).then(function(t) {
+		var i = t.spreadsheetInfo, a = t.filePaths;
+		return Rl("parse \"shared strings\" and \"styles\""), Fd(Nd(a), r, e).then(function(t) {
+			var o = t.sharedStrings, s = t.styles, c = n.sheets ? n.sheets.map(function(e) {
+				return Ad(e, i.sheets);
+			}) : i.sheets.map(function(e) {
+				return e.relationId;
 			});
-			checkpoint("parse sheet".concat(sheetRelationIdsToRead.length === 1 ? "" : "s", " data"));
-			return readFiles(getSheetDataXmlFiles(filePaths, sheetRelationIdsToRead, {
-				sharedStrings,
-				styles,
-				epoch1904: spreadsheetInfo.epoch1904,
+			return Rl(`parse sheet${c.length === 1 ? "" : "s"} data`), Fd(Pd(a, c, {
+				sharedStrings: o,
+				styles: s,
+				epoch1904: i.epoch1904,
 				dateFormatDetectionCache: [],
-				options
-			}), contents, parseXml).then(function(sheetsData) {
-				checkpoint("end");
-				return sheetRelationIdsToRead.map(function(sheetRelationId) {
+				options: n
+			}), r, e).then(function(e) {
+				return Rl("end"), c.map(function(t) {
 					return {
-						sheet: getSheetNameByRelationId(sheetRelationId, spreadsheetInfo.sheets),
-						data: sheetsData[sheetRelationId]
+						sheet: jd(t, i.sheets),
+						data: e[t]
 					};
 				});
 			});
 		});
 	});
 }
-/**
-* Reads data from an `.xlsx` file in a worker.
-* @param  {function} [createWorkerFunction] — Creates a worker function. Not used.
-* @param  {function} parseXml — SAX XML parser.
-* @param  {Record<string,Uint8Array>} contents - A map of `.xml` files inside the `.xlsx` file (which itself is just a zipped directory).
-* @param  {object} [options]
-* @return {Promise<Sheet[]>}
-*/
-function parseSpreadsheetContentsInWorker(createWorkerFunction, parseXml, contents, options) {
-	if (!(options && options.parseNumber)) options = _objectSpread(_objectSpread({}, options), {}, { parseNumber: null });
-	return parseSpreadsheetContents(parseXml, contents, options);
+function kd(e, t, n, r) {
+	return r && r.parseNumber || (r = wd(wd({}, r), {}, { parseNumber: null })), Od(t, n, r);
 }
-function getSheetRelationId(sheet, sheets) {
-	if (typeof sheet === "string") for (var _iterator = _createForOfIteratorHelperLoose(sheets), _step; !(_step = _iterator()).done;) {
-		var _sheet = _step.value;
-		if (_sheet.name === sheet) return _sheet.relationId;
+function Ad(e, t) {
+	if (typeof e == "string") for (var n = bd(t), r; !(r = n()).done;) {
+		var i = r.value;
+		if (i.name === e) return i.relationId;
 	}
-	else if (sheet <= sheets.length) return sheets[sheet - 1].relationId;
-	throw new SheetNotFoundError(sheet, sheets.map(function(_) {
-		return _.name;
+	else if (e <= t.length) return t[e - 1].relationId;
+	throw new vd(e, t.map(function(e) {
+		return e.name;
 	}));
 }
-function getSheetNameByRelationId(sheetRelationId, sheets) {
-	for (var _iterator2 = _createForOfIteratorHelperLoose(sheets), _step2; !(_step2 = _iterator2()).done;) {
-		var sheet = _step2.value;
-		if (sheet.relationId === sheetRelationId) return sheet.name;
+function jd(e, t) {
+	for (var n = bd(t), r; !(r = n()).done;) {
+		var i = r.value;
+		if (i.relationId === e) return i.name;
 	}
-	throw new Error("Sheet relation ID not found: ".concat(sheetRelationId));
+	throw Error(`Sheet relation ID not found: ${e}`);
 }
-function getXmlFilesAtFixedPaths() {
+function Md() {
 	return {
 		"xl/_rels/workbook.xml.rels": {
 			name: "filePaths",
-			parse: parseFilePaths
+			parse: Hl
 		},
 		"xl/workbook.xml": {
 			name: "spreadsheetInfo",
-			parse: parseSpreadsheetInfo
+			parse: Vl
 		}
 	};
 }
-function getXmlFilesAtNonFixedPaths(filePaths) {
-	var _ref3 = {};
-	return _defineProperty(_ref3, filePaths.sharedStrings || "xl/sharedStrings.xml", {
+function Nd(e) {
+	var t = {};
+	return Td(t, e.sharedStrings || "xl/sharedStrings.xml", {
 		name: "sharedStrings",
-		parse: parseSharedStrings,
+		parse: $l,
 		fallback: Promise.resolve([])
-	}), _defineProperty(_ref3, filePaths.styles || "xl/styles.xml", {
+	}), Td(t, e.styles || "xl/styles.xml", {
 		name: "styles",
-		parse: parseStyles,
+		parse: Ql,
 		fallback: {}
-	}), _ref3;
+	}), t;
 }
-function getSheetDataXmlFiles(filePaths, sheetRelationIdsToRead, sheetDataParserParameters) {
-	return Object.keys(filePaths.sheets).filter(function(sheetRelationId) {
-		return sheetRelationIdsToRead.includes(sheetRelationId);
-	}).reduce(function(filesInfo, sheetRelationId) {
-		return _objectSpread(_objectSpread({}, filesInfo), {}, _defineProperty({}, filePaths.sheets[sheetRelationId], {
-			name: sheetRelationId,
-			parse: function parse(content, parseXml) {
-				return parseSheet(content, parseXml, sheetDataParserParameters);
+function Pd(e, t, n) {
+	return Object.keys(e.sheets).filter(function(e) {
+		return t.includes(e);
+	}).reduce(function(t, r) {
+		return wd(wd({}, t), {}, Td({}, e.sheets[r], {
+			name: r,
+			parse: function(e, t) {
+				return ku(e, t, n);
 			}
 		}));
 	}, {});
 }
-function readFiles(filesInfo, contents, parseXml) {
-	var results = {};
-	var _loop = function _loop() {
-		var filePath = _Object$keys[_i];
-		var fileInfo = filesInfo[filePath];
-		results[fileInfo.name] = contents[filePath] === void 0 ? fileInfo.fallback === void 0 ? function() {
-			throw new InvalidSpreadsheetError("\"".concat(filePath, "\" file not found inside the `.xlsx` file"));
-		}() : fileInfo.fallback : fileInfo.parse(contents[filePath], parseXml);
-	};
-	for (var _i = 0, _Object$keys = Object.keys(filesInfo); _i < _Object$keys.length; _i++) _loop();
-	var promises = [];
-	var _loop2 = function _loop2() {
-		var name = _Object$keys2[_i2];
-		if (isPromise(results[name])) promises.push(results[name].then(function(result) {
-			results[name] = result;
+function Fd(e, t, n) {
+	for (var r = {}, i = function() {
+		var i = o[a], s = e[i];
+		r[s.name] = t[i] === void 0 ? s.fallback === void 0 ? function() {
+			throw new Hs(`"${i}" file not found inside the \`.xlsx\` file`);
+		}() : s.fallback : s.parse(t[i], n);
+	}, a = 0, o = Object.keys(e); a < o.length; a++) i();
+	for (var s = [], c = function() {
+		var e = u[l];
+		td(r[e]) && s.push(r[e].then(function(t) {
+			r[e] = t;
 		}));
-	};
-	for (var _i2 = 0, _Object$keys2 = Object.keys(results); _i2 < _Object$keys2.length; _i2++) _loop2();
-	if (promises.length > 0) return Promise.all(promises).then(function() {
-		return results;
-	});
-	return results;
+	}, l = 0, u = Object.keys(r); l < u.length; l++) c();
+	return s.length > 0 ? Promise.all(s).then(function() {
+		return r;
+	}) : r;
 }
 //#endregion
 //#region node_modules/read-excel-file/modules/export/readXlsxFileNode.js
-/**
-* Reads an `.xlsx` file.
-* @param  {(string|Stream|Buffer|Blob)} input
-* @param  {object} [options]
-* @return {Promise<Sheet[]>}
-*/
-function readXlsxFile(input, options) {
-	return unpackXlsxFile(input).then(function(contents) {
-		return parseSpreadsheetContentsInWorker(createWorkerFunctionInNode, parseXml, contents, options);
+function Id(e, t) {
+	return Bl(e).then(function(e) {
+		return kd(xs, Us, e, t);
 	});
 }
 //#endregion
 //#region electron/main/import/legacy_excel.ts
-var COLUMNS = {
+var Z = {
 	codigo_parroquia: 0,
 	tipo_libro: 1,
 	num_libro: 2,
@@ -9231,10 +6141,7 @@ var COLUMNS = {
 	testigo_3: 39,
 	testigo_4: 40,
 	fecha_ingreso: 42
-};
-var RECORDS_SHEET = "feligres";
-var BOOKS_SHEET = "parroquialibros";
-var RECORDS_HEADER = [
+}, Ld = "feligres", Rd = "parroquialibros", zd = [
 	"COD PARROQUIA",
 	"TIPO LIBRO",
 	"NUM LIBRO",
@@ -9280,60 +6187,53 @@ var RECORDS_HEADER = [
 	"FECHA INGRESO DATOS",
 	"ULTIMA MODIFICACION",
 	"ULTIMA IMPRESION"
-];
-var BOOKS_HEADER = [
+], Bd = [
 	"COD PARROQUIA",
 	"TIPO DE LIBRO",
 	"NUM LIBRO",
 	"NOMBRE DE LIBRO",
 	"RANGO DE AÑOS DEL LIBRO"
-];
-var BOOK_COLUMNS = {
+], Vd = {
 	codigo_parroquia: 0,
 	tipo_libro: 1,
 	num_libro: 2,
 	nombre_libro: 3
-};
-var FormatError = class extends Error {};
-var TYPES = {
+}, Hd = class extends Error {}, Ud = {
 	B: "bautismo",
 	C: "confirmacion",
 	M: "matrimonio"
 };
-function book_key(type_letter, number) {
-	return `${type_letter.trim().toUpperCase()}|${number.trim()}`;
+function Wd(e, t) {
+	return `${e.trim().toUpperCase()}|${t.trim()}`;
 }
-function clean_cell(value) {
-	if (value === null || value === void 0) return null;
-	const text = String(value).trim();
-	if (text === "" || /^-+$/.test(text)) return null;
-	return text;
+function Q(e) {
+	if (e == null) return null;
+	let t = String(e).trim();
+	return t === "" || /^-+$/.test(t) ? null : t;
 }
-function pad(number) {
-	return String(number).padStart(2, "0");
+function Gd(e) {
+	return String(e).padStart(2, "0");
 }
-function date_cell(value) {
-	if (value instanceof Date && !Number.isNaN(value.getTime())) return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
-	const text = clean_cell(value);
-	if (!text) return null;
-	const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-	if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-	const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-	if (local) return `${local[3]}-${pad(Number(local[2]))}-${pad(Number(local[1]))}`;
-	return null;
+function Kd(e) {
+	if (e instanceof Date && !Number.isNaN(e.getTime())) return `${e.getUTCFullYear()}-${Gd(e.getUTCMonth() + 1)}-${Gd(e.getUTCDate())}`;
+	let t = Q(e);
+	if (!t) return null;
+	let n = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+	if (n) return `${n[1]}-${n[2]}-${n[3]}`;
+	let r = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+	return r ? `${r[3]}-${Gd(Number(r[2]))}-${Gd(Number(r[1]))}` : null;
 }
-function date_or_text(value) {
-	const date = date_cell(value);
-	if (date) return {
-		date,
+function qd(e) {
+	let t = Kd(e);
+	return t ? {
+		date: t,
 		text: null
-	};
-	return {
+	} : {
 		date: null,
-		text: clean_cell(value)
+		text: Q(e)
 	};
 }
-var TITLES_WITHOUT_DOT = [
+var Jd = [
 	"PBRO",
 	"P",
 	"RP",
@@ -9346,942 +6246,719 @@ var TITLES_WITHOUT_DOT = [
 	"DIAC",
 	"OBISPO"
 ];
-function is_title(word) {
-	if (/\.$/.test(word)) return true;
-	return TITLES_WITHOUT_DOT.includes(word.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase());
+function Yd(e) {
+	return /\.$/.test(e) ? !0 : Jd.includes(e.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase());
 }
-function split_minister(value) {
-	const text = clean_cell(value);
-	if (!text) return null;
-	const words = text.split(/\s+/);
-	let title = null;
-	if (words.length > 1 && is_title(words[0])) title = words.shift();
-	if (words.length === 1) return {
-		titulo: title,
-		nombre: words[0],
+function Xd(e) {
+	let t = Q(e);
+	if (!t) return null;
+	let n = t.split(/\s+/), r = null;
+	return n.length > 1 && Yd(n[0]) && (r = n.shift()), n.length === 1 ? {
+		titulo: r,
+		nombre: n[0],
 		apellido_paterno: "",
 		apellido_materno: ""
-	};
-	if (words.length === 2) return {
-		titulo: title,
-		nombre: words[0],
-		apellido_paterno: words[1],
+	} : n.length === 2 ? {
+		titulo: r,
+		nombre: n[0],
+		apellido_paterno: n[1],
 		apellido_materno: ""
+	} : {
+		titulo: r,
+		nombre: n.slice(0, -2).join(" "),
+		apellido_paterno: n[n.length - 2],
+		apellido_materno: n[n.length - 1]
 	};
-	return {
-		titulo: title,
-		nombre: words.slice(0, -2).join(" "),
-		apellido_paterno: words[words.length - 2],
-		apellido_materno: words[words.length - 1]
-	};
 }
-function is_header(row) {
-	const code = row[COLUMNS.codigo_parroquia];
-	return typeof code === "string" && !/^\d+$/.test(code.trim());
+function Zd(e) {
+	let t = e[Z.codigo_parroquia];
+	return typeof t == "string" && !/^\d+$/.test(t.trim());
 }
-function header_text(value) {
-	return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+function Qd(e) {
+	return String(e ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
-function data_rows(rows, sheet, header) {
-	if (rows.length === 0) throw new FormatError(`La hoja "${sheet}" está vacía.`);
-	const result = [];
-	rows.forEach((row, index) => {
-		if (row.length !== header.length) throw new FormatError(`La hoja "${sheet}" debe tener ${header.length} columnas y tiene ${row.length}. El archivo no es el exportado por el sistema anterior.`);
-		if (index === 0 && is_header(row)) {
-			header.forEach((name, column) => {
-				if (header_text(row[column]) !== header_text(name)) throw new FormatError(`El encabezado de la hoja "${sheet}" no es el del sistema anterior: la columna ${column + 1} dice "${row[column] ?? ""}" y debería decir "${name ?? ""}".`);
+function $d(e, t, n) {
+	if (e.length === 0) throw new Hd(`La hoja "${t}" está vacía.`);
+	let r = [];
+	return e.forEach((e, i) => {
+		if (e.length !== n.length) throw new Hd(`La hoja "${t}" debe tener ${n.length} columnas y tiene ${e.length}. El archivo no es el exportado por el sistema anterior.`);
+		if (i === 0 && Zd(e)) {
+			n.forEach((n, r) => {
+				if (Qd(e[r]) !== Qd(n)) throw new Hd(`El encabezado de la hoja "${t}" no es el del sistema anterior: la columna ${r + 1} dice "${e[r] ?? ""}" y debería decir "${n ?? ""}".`);
 			});
 			return;
 		}
-		if (row.every((cell) => clean_cell(cell) === null)) return;
-		result.push({
-			row,
-			fila: index + 1
+		e.every((e) => Q(e) === null) || r.push({
+			row: e,
+			fila: i + 1
 		});
-	});
-	return result;
+	}), r;
 }
-function check_parish_code(row, column, sheet, file_row, expected) {
-	const code = clean_cell(row[column]);
-	if (!code || !/^\d+$/.test(code)) throw new FormatError(`La fila ${file_row} de la hoja "${sheet}" no tiene un código de parroquia válido.`);
-	if (expected !== null && code !== expected) throw new FormatError(`El archivo trae partidas de más de una parroquia (códigos ${expected} y ${code}). Debe ser el de una sola parroquia.`);
-	return code;
+function ef(e, t, n, r, i) {
+	let a = Q(e[t]);
+	if (!a || !/^\d+$/.test(a)) throw new Hd(`La fila ${r} de la hoja "${n}" no tiene un código de parroquia válido.`);
+	if (i !== null && a !== i) throw new Hd(`El archivo trae partidas de más de una parroquia (códigos ${i} y ${a}). Debe ser el de una sola parroquia.`);
+	return a;
 }
-function check_type_letter(row, column, sheet, file_row) {
-	const letter = String(row[column] ?? "").trim().toUpperCase();
-	if (!TYPES[letter]) throw new FormatError(`En la fila ${file_row} de la hoja "${sheet}" el tipo de libro no es B, C ni M: las columnas no son las del sistema anterior.`);
-	return letter;
+function tf(e, t, n, r) {
+	let i = String(e[t] ?? "").trim().toUpperCase();
+	if (!Ud[i]) throw new Hd(`En la fila ${r} de la hoja "${n}" el tipo de libro no es B, C ni M: las columnas no son las del sistema anterior.`);
+	return i;
 }
-function read_books(rows) {
-	const books = /* @__PURE__ */ new Map();
-	let code = null;
-	for (const { row, fila } of data_rows(rows, BOOKS_SHEET, BOOKS_HEADER)) {
-		code = check_parish_code(row, BOOK_COLUMNS.codigo_parroquia, BOOKS_SHEET, fila, code);
-		const letter = check_type_letter(row, BOOK_COLUMNS.tipo_libro, BOOKS_SHEET, fila);
-		const number = clean_cell(row[BOOK_COLUMNS.num_libro]);
-		if (!number) throw new FormatError(`La fila ${fila} de la hoja "${BOOKS_SHEET}" no tiene el número del libro.`);
-		books.set(book_key(letter, number), clean_cell(row[BOOK_COLUMNS.nombre_libro]) ?? number);
+function nf(e) {
+	let t = /* @__PURE__ */ new Map(), n = null;
+	for (let { row: r, fila: i } of $d(e, Rd, Bd)) {
+		n = ef(r, Vd.codigo_parroquia, Rd, i, n);
+		let e = tf(r, Vd.tipo_libro, Rd, i), a = Q(r[Vd.num_libro]);
+		if (!a) throw new Hd(`La fila ${i} de la hoja "${Rd}" no tiene el número del libro.`);
+		t.set(Wd(e, a), Q(r[Vd.nombre_libro]) ?? a);
 	}
 	return {
-		codigo_parroquia: code,
-		libros: books
+		codigo_parroquia: n,
+		libros: t
 	};
 }
-function read_person(row, columns) {
-	const birth = date_or_text(row[columns.fecha_nacimiento]);
-	const approximate = clean_cell(row[columns.fecha_aproximada]);
+function rf(e, t) {
+	let n = qd(e[t.fecha_nacimiento]), r = Q(e[t.fecha_aproximada]);
 	return {
-		dni: clean_cell(row[columns.dni]),
-		nombres: clean_cell(row[columns.nombres]) ?? "",
-		apellido_paterno: clean_cell(row[columns.apellido_paterno]) ?? "",
-		apellido_materno: clean_cell(row[columns.apellido_materno]) ?? "",
-		fecha_nacimiento: birth.date,
-		fecha_aproximada: approximate ?? birth.text,
-		lugar_nacimiento: clean_cell(row[columns.lugar_nacimiento]),
-		padre: clean_cell(row[columns.padre]),
-		madre: clean_cell(row[columns.madre])
+		dni: Q(e[t.dni]),
+		nombres: Q(e[t.nombres]) ?? "",
+		apellido_paterno: Q(e[t.apellido_paterno]) ?? "",
+		apellido_materno: Q(e[t.apellido_materno]) ?? "",
+		fecha_nacimiento: n.date,
+		fecha_aproximada: r ?? n.text,
+		lugar_nacimiento: Q(e[t.lugar_nacimiento]),
+		padre: Q(e[t.padre]),
+		madre: Q(e[t.madre])
 	};
 }
-var GROOM = {
-	dni: COLUMNS.dni,
-	nombres: COLUMNS.nombres,
-	apellido_paterno: COLUMNS.apellido_paterno,
-	apellido_materno: COLUMNS.apellido_materno,
-	fecha_nacimiento: COLUMNS.fecha_nacimiento,
-	fecha_aproximada: COLUMNS.fecha_nacimiento_aprox,
-	lugar_nacimiento: COLUMNS.lugar_nacimiento,
-	padre: COLUMNS.padre,
-	madre: COLUMNS.madre
+var af = {
+	dni: Z.dni,
+	nombres: Z.nombres,
+	apellido_paterno: Z.apellido_paterno,
+	apellido_materno: Z.apellido_materno,
+	fecha_nacimiento: Z.fecha_nacimiento,
+	fecha_aproximada: Z.fecha_nacimiento_aprox,
+	lugar_nacimiento: Z.lugar_nacimiento,
+	padre: Z.padre,
+	madre: Z.madre
+}, of = {
+	dni: Z.novia_dni,
+	nombres: Z.novia_nombres,
+	apellido_paterno: Z.novia_apellido_paterno,
+	apellido_materno: Z.novia_apellido_materno,
+	fecha_nacimiento: Z.novia_fecha_nacimiento,
+	fecha_aproximada: Z.novia_fecha_nacimiento_aprox,
+	lugar_nacimiento: Z.novia_lugar_nacimiento,
+	padre: Z.novia_padre,
+	madre: Z.novia_madre
 };
-var BRIDE = {
-	dni: COLUMNS.novia_dni,
-	nombres: COLUMNS.novia_nombres,
-	apellido_paterno: COLUMNS.novia_apellido_paterno,
-	apellido_materno: COLUMNS.novia_apellido_materno,
-	fecha_nacimiento: COLUMNS.novia_fecha_nacimiento,
-	fecha_aproximada: COLUMNS.novia_fecha_nacimiento_aprox,
-	lugar_nacimiento: COLUMNS.novia_lugar_nacimiento,
-	padre: COLUMNS.novia_padre,
-	madre: COLUMNS.novia_madre
-};
-function notes_of(row, extra) {
-	const notes = [];
-	const marginal = clean_cell(row[COLUMNS.anotacion_marginal]);
-	if (marginal && marginal.toUpperCase() !== "NINGUNA") notes.push(marginal);
-	notes.push(...extra);
-	if (notes.length === 0) return null;
-	return notes.join("\n");
+function sf(e, t) {
+	let n = [], r = Q(e[Z.anotacion_marginal]);
+	return r && r.toUpperCase() !== "NINGUNA" && n.push(r), n.push(...t), n.length === 0 ? null : n.join("\n");
 }
-function read_row(row, file_row, books) {
-	const type_letter = String(row[COLUMNS.tipo_libro] ?? "").trim().toUpperCase();
-	const type = TYPES[type_letter];
-	if (!type) return {
-		fila: file_row,
+function cf(e, t, n) {
+	let r = String(e[Z.tipo_libro] ?? "").trim().toUpperCase(), i = Ud[r];
+	if (!i) return {
+		fila: t,
 		motivo: "El tipo de libro no es B, C ni M."
 	};
-	const book = clean_cell(row[COLUMNS.num_libro]);
-	const page = clean_cell(row[COLUMNS.folio]);
-	const number = clean_cell(row[COLUMNS.numero_registro]);
-	if (!book || !page || !number) return {
-		fila: file_row,
+	let a = Q(e[Z.num_libro]), o = Q(e[Z.folio]), s = Q(e[Z.numero_registro]);
+	if (!a || !o || !s) return {
+		fila: t,
 		motivo: "Falta el libro, el folio o el número de registro."
 	};
-	const book_name = books.get(book_key(type_letter, book));
-	if (!book_name) return {
-		fila: file_row,
-		motivo: `El libro ${type_letter} ${book} no está en la hoja "${BOOKS_SHEET}".`
+	let c = n.get(Wd(r, a));
+	if (!c) return {
+		fila: t,
+		motivo: `El libro ${r} ${a} no está en la hoja "${Rd}".`
 	};
-	const groom = read_person(row, GROOM);
-	const extra = [];
-	const event = date_or_text(row[COLUMNS.fecha_sacramento]);
-	const event_approximate = clean_cell(row[COLUMNS.fecha_sacramento_aprox]) ?? event.text;
-	if (!event.date && event_approximate) extra.push(`Fecha aproximada del sacramento: ${event_approximate}`);
-	const people = [groom];
-	let detail = {
-		padrino_1: clean_cell(row[COLUMNS.padrino]),
-		padrino_2: clean_cell(row[COLUMNS.madrina])
+	let l = rf(e, af), u = [], d = qd(e[Z.fecha_sacramento]), f = Q(e[Z.fecha_sacramento_aprox]) ?? d.text;
+	!d.date && f && u.push(`Fecha aproximada del sacramento: ${f}`);
+	let p = [l], m = {
+		padrino_1: Q(e[Z.padrino]),
+		padrino_2: Q(e[Z.madrina])
 	};
-	if (type === "matrimonio") {
-		const bride = read_person(row, BRIDE);
-		people.push(bride);
-		const groom_baptism = date_or_text(row[COLUMNS.fecha_bautizo_novio]);
-		const bride_baptism = date_or_text(row[COLUMNS.fecha_bautizo_novia]);
-		const groom_approximate = clean_cell(row[COLUMNS.fecha_bautizo_novio_aprox]) ?? groom_baptism.text;
-		const bride_approximate = clean_cell(row[COLUMNS.fecha_bautizo_novia_aprox]) ?? bride_baptism.text;
-		if (!groom_baptism.date && groom_approximate) extra.push(`Fecha aproximada del bautizo del esposo: ${groom_approximate}`);
-		if (!bride_baptism.date && bride_approximate) extra.push(`Fecha aproximada del bautizo de la esposa: ${bride_approximate}`);
-		detail = {
-			lugar: clean_cell(row[COLUMNS.lugar_matrimonio]),
-			testigo_1: clean_cell(row[COLUMNS.padrino]),
-			testigo_2: clean_cell(row[COLUMNS.madrina]),
-			testigo_3: clean_cell(row[COLUMNS.testigo_3]),
-			testigo_4: clean_cell(row[COLUMNS.testigo_4]),
-			conyuge_1_bautismo_parroquia: clean_cell(row[COLUMNS.parroquia_bautizo_novio]),
-			conyuge_1_bautismo_fecha: groom_baptism.date,
-			conyuge_2_bautismo_parroquia: clean_cell(row[COLUMNS.parroquia_bautizo_novia]),
-			conyuge_2_bautismo_fecha: bride_baptism.date
+	if (i === "matrimonio") {
+		let t = rf(e, of);
+		p.push(t);
+		let n = qd(e[Z.fecha_bautizo_novio]), r = qd(e[Z.fecha_bautizo_novia]), i = Q(e[Z.fecha_bautizo_novio_aprox]) ?? n.text, a = Q(e[Z.fecha_bautizo_novia_aprox]) ?? r.text;
+		!n.date && i && u.push(`Fecha aproximada del bautizo del esposo: ${i}`), !r.date && a && u.push(`Fecha aproximada del bautizo de la esposa: ${a}`), m = {
+			lugar: Q(e[Z.lugar_matrimonio]),
+			testigo_1: Q(e[Z.padrino]),
+			testigo_2: Q(e[Z.madrina]),
+			testigo_3: Q(e[Z.testigo_3]),
+			testigo_4: Q(e[Z.testigo_4]),
+			conyuge_1_bautismo_parroquia: Q(e[Z.parroquia_bautizo_novio]),
+			conyuge_1_bautismo_fecha: n.date,
+			conyuge_2_bautismo_parroquia: Q(e[Z.parroquia_bautizo_novia]),
+			conyuge_2_bautismo_fecha: r.date
 		};
 	}
 	return {
-		fila: file_row,
-		codigo_parroquia: clean_cell(row[COLUMNS.codigo_parroquia]),
-		tipo: type,
-		libro: book_name,
-		folio: page,
-		numero: number,
-		fecha_emision: event.date,
-		fecha_evento: event.date,
-		anotaciones: notes_of(row, extra),
-		celebrante: split_minister(row[COLUMNS.celebrante]),
-		personas: people,
-		detalle: detail
+		fila: t,
+		codigo_parroquia: Q(e[Z.codigo_parroquia]),
+		tipo: i,
+		libro: c,
+		folio: o,
+		numero: s,
+		fecha_emision: d.date,
+		fecha_evento: d.date,
+		anotaciones: sf(e, u),
+		celebrante: Xd(e[Z.celebrante]),
+		personas: p,
+		detalle: m
 	};
 }
-function register_key(record) {
+function lf(e) {
 	return [
-		record.tipo,
-		record.libro,
-		record.folio,
-		record.numero
-	].map((part) => part.trim().toUpperCase()).join("|");
+		e.tipo,
+		e.libro,
+		e.folio,
+		e.numero
+	].map((e) => e.trim().toUpperCase()).join("|");
 }
-function read_rows(rows, books) {
-	const records = [];
-	const errors = [];
-	const seen = /* @__PURE__ */ new Map();
-	const rows_with_data = data_rows(rows, RECORDS_SHEET, RECORDS_HEADER);
-	let code = books.codigo_parroquia;
-	for (const { row, fila } of rows_with_data) {
-		code = check_parish_code(row, COLUMNS.codigo_parroquia, RECORDS_SHEET, fila, code);
-		check_type_letter(row, COLUMNS.tipo_libro, RECORDS_SHEET, fila);
-	}
-	for (const { row, fila } of rows_with_data) {
-		const result = read_row(row, fila, books.libros);
-		if ("motivo" in result) {
-			errors.push(result);
+function uf(e, t) {
+	let n = [], r = [], i = /* @__PURE__ */ new Map(), a = $d(e, Ld, zd), o = t.codigo_parroquia;
+	for (let { row: e, fila: t } of a) o = ef(e, Z.codigo_parroquia, Ld, t, o), tf(e, Z.tipo_libro, Ld, t);
+	for (let { row: e, fila: o } of a) {
+		let a = cf(e, o, t.libros);
+		if ("motivo" in a) {
+			r.push(a);
 			continue;
 		}
-		const key = register_key(result);
-		const first = seen.get(key);
-		if (first !== void 0) {
-			errors.push({
-				fila,
-				motivo: `Repite la partida de la fila ${first}.`
+		let s = lf(a), c = i.get(s);
+		if (c !== void 0) {
+			r.push({
+				fila: o,
+				motivo: `Repite la partida de la fila ${c}.`
 			});
 			continue;
 		}
-		seen.set(key, fila);
-		records.push(result);
+		i.set(s, o), n.push(a);
 	}
 	return {
-		partidas: records,
-		errores: errors
+		partidas: n,
+		errores: r
 	};
 }
-function find_sheet(sheets, name) {
-	const found = sheets.find((item) => item.sheet.trim().toLowerCase() === name);
-	if (!found) throw new FormatError(`El archivo no tiene la hoja "${name}". Debe ser el Excel exportado por el sistema anterior, sin cambios.`);
-	return found.data;
+function df(e, t) {
+	let n = e.find((e) => e.sheet.trim().toLowerCase() === t);
+	if (!n) throw new Hd(`El archivo no tiene la hoja "${t}". Debe ser el Excel exportado por el sistema anterior, sin cambios.`);
+	return n.data;
 }
-function read_workbook(sheets) {
-	const books = read_books(find_sheet(sheets, BOOKS_SHEET));
-	return read_rows(find_sheet(sheets, RECORDS_SHEET), books);
+function ff(e) {
+	let t = nf(df(e, Rd));
+	return uf(df(e, Ld), t);
 }
 //#endregion
 //#region electron/main/controllers/legacy_import.ts
-var ONLY_ADMIN = "Solo el administrador de la parroquia puede importar partidas.";
-function import_parish(session) {
-	if (session.role !== "admin_parroquia" || !session.parish_id) throw new ServiceError(ONLY_ADMIN, 403);
-	return session.parish_id;
+var pf = "Solo el administrador de la parroquia puede importar partidas.";
+function mf(e) {
+	if (e.role !== "admin_parroquia" || !e.parish_id) throw new R(pf, 403);
+	return e.parish_id;
 }
-function full_name(person) {
+function hf(e) {
 	return [
-		person.nombres,
-		person.apellido_paterno,
-		person.apellido_materno
-	].filter((part) => part).join(" ");
+		e.nombres,
+		e.apellido_paterno,
+		e.apellido_materno
+	].filter((e) => e).join(" ");
 }
-function plan_import(db, parish_id, parsed) {
-	const saved = db.prepare("SELECT tipo, libro, folio, numero FROM sacramentos WHERE parroquia_id = ?").all(parish_id);
-	const saved_keys = new Set(saved.map(register_key));
-	const plan = {
+function gf(e, t, n) {
+	let r = e.prepare("SELECT tipo, libro, folio, numero FROM sacramentos WHERE parroquia_id = ?").all(t), i = new Set(r.map(lf)), a = {
 		nuevas: [],
 		existentes: [],
-		errores: parsed.errores
+		errores: n.errores
 	};
-	for (const record of parsed.partidas) {
-		if (!saved_keys.has(register_key(record))) {
-			plan.nuevas.push(record);
+	for (let e of n.partidas) {
+		if (!i.has(lf(e))) {
+			a.nuevas.push(e);
 			continue;
 		}
-		plan.existentes.push({
-			fila: record.fila,
-			tipo: record.tipo,
-			libro: record.libro,
-			folio: record.folio,
-			numero: record.numero,
-			nombre: record.personas.map(full_name).join(" y ")
+		a.existentes.push({
+			fila: e.fila,
+			tipo: e.tipo,
+			libro: e.libro,
+			folio: e.folio,
+			numero: e.numero,
+			nombre: e.personas.map(hf).join(" y ")
 		});
 	}
-	return plan;
+	return a;
 }
-function normalize(text) {
-	return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+function _f(e) {
+	return e.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 }
-function minister_key(minister) {
-	return normalize([
-		minister.nombre,
-		minister.apellido_paterno,
-		minister.apellido_materno
-	].filter((part) => part).join(" "));
+function vf(e) {
+	return _f([
+		e.nombre,
+		e.apellido_paterno,
+		e.apellido_materno
+	].filter((e) => e).join(" "));
 }
-function minister_finder(db, session, parish_id) {
-	const known = /* @__PURE__ */ new Map();
-	const rows = db.prepare("SELECT id, nombre, apellido_paterno, apellido_materno FROM ministros WHERE parroquia_id = ?").all(parish_id);
-	for (const row of rows) known.set(minister_key(row), row.id);
-	const insert = db.prepare("INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno) VALUES (?, ?, ?, ?, ?, ?)");
-	return (minister) => {
-		if (!minister) return null;
-		const key = minister_key(minister);
-		const found = known.get(key);
-		if (found !== void 0) return found;
-		const client_id = crypto.randomUUID();
-		add_to_queue(db, "ministro", client_id, null);
-		const id = Number(insert.run(client_id, parish_id, minister.titulo, minister.nombre, minister.apellido_paterno, minister.apellido_materno).lastInsertRowid);
-		add_staff_history(db, session, "ministro", client_id, parish_id, "creado", "Desde el Excel del sistema anterior");
-		known.set(key, id);
-		return id;
+function yf(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = e.prepare("SELECT id, nombre, apellido_paterno, apellido_materno FROM ministros WHERE parroquia_id = ?").all(n);
+	for (let e of i) r.set(vf(e), e.id);
+	let a = e.prepare("INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno) VALUES (?, ?, ?, ?, ?, ?)");
+	return (i) => {
+		if (!i) return null;
+		let o = vf(i), s = r.get(o);
+		if (s !== void 0) return s;
+		let c = crypto.randomUUID();
+		ft(e, "ministro", c, null);
+		let l = Number(a.run(c, n, i.titulo, i.nombre, i.apellido_paterno, i.apellido_materno).lastInsertRowid);
+		return cr(e, t, "ministro", c, n, "creado", "Desde el Excel del sistema anterior"), r.set(o, l), l;
 	};
 }
-function as_person(person) {
+function bf(e) {
 	return {
-		...person,
+		...e,
 		cambios: []
 	};
 }
-function save_record(db, session, parish_id, record, minister_id) {
-	const people_ids = record.personas.map((person) => insert_person(db, parish_id, as_person(person)));
-	const sacrament = {
-		tipo: record.tipo,
-		ministro_id: minister_id,
-		libro: record.libro,
-		folio: record.folio,
-		numero: record.numero,
-		fecha_emision: record.fecha_emision,
-		fecha_evento: record.fecha_evento,
-		anotaciones: record.anotaciones
-	};
-	const client_id = crypto.randomUUID();
-	add_to_queue(db, record.tipo, client_id, null);
-	const sacrament_id = insert_sacrament(db, client_id, record.tipo, parish_id, sacrament);
-	add_history(db, sacrament_id, session.user_id, "importada", [], `Fila ${record.fila} del Excel del sistema anterior`);
-	const detail = record.detalle;
-	if (record.tipo === "matrimonio") {
-		db.prepare(`INSERT INTO matrimonios
-				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,
-				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(sacrament_id, people_ids[0], people_ids[1], detail.lugar, detail.testigo_1, detail.testigo_2, detail.testigo_3, detail.testigo_4, detail.conyuge_1_bautismo_parroquia, detail.conyuge_1_bautismo_fecha, detail.conyuge_2_bautismo_parroquia, detail.conyuge_2_bautismo_fecha);
+function xf(e, t, n, r, i) {
+	let a = r.personas.map((t) => tt(e, n, bf(t))), o = {
+		tipo: r.tipo,
+		ministro_id: i,
+		libro: r.libro,
+		folio: r.folio,
+		numero: r.numero,
+		fecha_emision: r.fecha_emision,
+		fecha_evento: r.fecha_evento,
+		anotaciones: r.anotaciones
+	}, s = crypto.randomUUID();
+	ft(e, r.tipo, s, null);
+	let c = jt(e, s, r.tipo, n, o);
+	H(e, c, t.user_id, "importada", [], `Fila ${r.fila} del Excel del sistema anterior`);
+	let l = r.detalle;
+	if (r.tipo === "matrimonio") {
+		e.prepare("INSERT INTO matrimonios\n				(sacramento_id, conyuge_1_id, conyuge_2_id, lugar, testigo_1, testigo_2, testigo_3, testigo_4,\n				 conyuge_1_bautismo_parroquia, conyuge_1_bautismo_fecha, conyuge_2_bautismo_parroquia, conyuge_2_bautismo_fecha)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(c, a[0], a[1], l.lugar, l.testigo_1, l.testigo_2, l.testigo_3, l.testigo_4, l.conyuge_1_bautismo_parroquia, l.conyuge_1_bautismo_fecha, l.conyuge_2_bautismo_parroquia, l.conyuge_2_bautismo_fecha);
 		return;
 	}
-	db.prepare(`INSERT INTO ${detail_table(record.tipo)} (sacramento_id, persona_id, padrino_1, padrino_2) VALUES (?, ?, ?, ?)`).run(sacrament_id, people_ids[0], detail.padrino_1, detail.padrino_2);
+	e.prepare(`INSERT INTO ${xt(r.tipo)} (sacramento_id, persona_id, padrino_1, padrino_2) VALUES (?, ?, ?, ?)`).run(c, a[0], l.padrino_1, l.padrino_2);
 }
-function save_import(db, session, records) {
-	const parish_id = import_parish(session);
-	return db.transaction(() => {
-		const plan = plan_import(db, parish_id, {
-			partidas: records,
+function Sf(e, t, n) {
+	let r = mf(t);
+	return e.transaction(() => {
+		let i = gf(e, r, {
+			partidas: n,
 			errores: []
-		});
-		const find_minister = minister_finder(db, session, parish_id);
-		for (const record of plan.nuevas) save_record(db, session, parish_id, record, find_minister(record.celebrante));
+		}), a = yf(e, t, r);
+		for (let n of i.nuevas) xf(e, t, r, n, a(n.celebrante));
 		return {
-			importadas: plan.nuevas.length,
-			omitidas: plan.existentes.length
+			importadas: i.nuevas.length,
+			omitidas: i.existentes.length
 		};
 	})();
 }
-var pending = null;
-async function read_legacy_file(file_path) {
-	let sheets;
+var Cf = null;
+async function wf(e) {
+	let t;
 	try {
-		sheets = await readXlsxFile(file_path);
+		t = await Id(e);
 	} catch {
-		throw new ServiceError("No se pudo leer el archivo. Verifique que sea un Excel (.xlsx) exportado del sistema anterior.", 400);
+		throw new R("No se pudo leer el archivo. Verifique que sea un Excel (.xlsx) exportado del sistema anterior.", 400);
 	}
 	try {
-		return read_workbook(sheets);
-	} catch (error) {
-		if (error instanceof FormatError) throw new ServiceError(error.message, 400);
-		throw error;
+		return ff(t);
+	} catch (e) {
+		throw e instanceof Hd ? new R(e.message, 400) : e;
 	}
 }
-function preview_of(file_name, plan) {
-	const by_type = {
+function Tf(e, t) {
+	let n = {
 		bautismo: 0,
 		confirmacion: 0,
 		matrimonio: 0
 	};
-	for (const record of plan.nuevas) by_type[record.tipo] += 1;
-	const codes = /* @__PURE__ */ new Set();
-	for (const record of [...plan.nuevas]) if (record.codigo_parroquia) codes.add(record.codigo_parroquia);
+	for (let e of t.nuevas) n[e.tipo] += 1;
+	let r = /* @__PURE__ */ new Set();
+	for (let e of [...t.nuevas]) e.codigo_parroquia && r.add(e.codigo_parroquia);
 	return {
-		archivo: file_name,
-		codigos_parroquia: [...codes],
-		total: plan.nuevas.length + plan.existentes.length,
-		nuevas: plan.nuevas.length,
-		por_tipo: by_type,
-		existentes: plan.existentes,
-		errores: plan.errores
+		archivo: e,
+		codigos_parroquia: [...r],
+		total: t.nuevas.length + t.existentes.length,
+		nuevas: t.nuevas.length,
+		por_tipo: n,
+		existentes: t.existentes,
+		errores: t.errores
 	};
 }
-var legacy_import_routes = {
-	"legacyImport.preview": async (_payload, { db, session }) => {
-		const parish_id = import_parish(session);
-		const window = BrowserWindow.getFocusedWindow();
-		const options = {
+var Ef = {
+	"legacyImport.preview": async (e, { db: n, session: i }) => {
+		let a = mf(i), o = t.getFocusedWindow(), s = {
 			title: "Elegir el Excel del sistema anterior",
 			properties: ["openFile"],
 			filters: [{
 				name: "Excel",
 				extensions: ["xlsx"]
 			}]
-		};
-		const choice = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-		if (choice.canceled || choice.filePaths.length === 0) return { cancelado: true };
-		const file_path = choice.filePaths[0];
-		const plan = plan_import(db, parish_id, await read_legacy_file(file_path));
-		pending = {
+		}, c = o ? await r.showOpenDialog(o, s) : await r.showOpenDialog(s);
+		if (c.canceled || c.filePaths.length === 0) return { cancelado: !0 };
+		let l = c.filePaths[0], u = gf(n, a, await wf(l));
+		return Cf = {
 			token: crypto.randomUUID(),
-			parish_id,
-			records: plan.nuevas
-		};
-		return {
-			cancelado: false,
-			token: pending.token,
-			...preview_of(file_path.split(/[\\/]/).pop() ?? file_path, plan)
+			parish_id: a,
+			records: u.nuevas
+		}, {
+			cancelado: !1,
+			token: Cf.token,
+			...Tf(l.split(/[\\/]/).pop() ?? l, u)
 		};
 	},
-	"legacyImport.confirm": (payload, { db, session }) => {
-		if (!pending || payload?.token !== pending.token || pending.parish_id !== session.parish_id) throw new ServiceError("Vuelva a elegir el archivo: la vista previa ya no es válida.", 409);
-		const records = pending.records;
-		pending = null;
-		return save_import(db, session, records);
+	"legacyImport.confirm": (e, { db: t, session: n }) => {
+		if (!Cf || e?.token !== Cf.token || Cf.parish_id !== n.parish_id) throw new R("Vuelva a elegir el archivo: la vista previa ya no es válida.", 409);
+		let r = Cf.records;
+		return Cf = null, Sf(t, n, r);
 	}
-};
-//#endregion
-//#region electron/main/controllers/ministers.ts
-var NOT_FOUND$1 = "Ministro no encontrado.";
-var SORT_COLUMNS$1 = {
+}, Df = "Ministro no encontrado.", Of = {
 	nombres: "nombre",
 	apellido_paterno: "apellido_paterno",
 	apellido_materno: "apellido_materno"
 };
-function clean_minister(minister) {
-	const first_name = clean_text(minister?.nombre);
-	if (!first_name) throw new ServiceError("El nombre del ministro es requerido.", 400);
+function kf(e) {
+	let t = z(e?.nombre);
+	if (!t) throw new R("El nombre del ministro es requerido.", 400);
 	return {
-		titulo: clean_text(minister.titulo),
-		nombre: first_name,
-		apellido_paterno: clean_text(minister.apellido_paterno) ?? "",
-		apellido_materno: clean_text(minister.apellido_materno) ?? ""
+		titulo: z(e.titulo),
+		nombre: t,
+		apellido_paterno: z(e.apellido_paterno) ?? "",
+		apellido_materno: z(e.apellido_materno) ?? ""
 	};
 }
-function check_can_manage_minister(db, session, id) {
-	const minister = db.prepare("SELECT parroquia_id FROM ministros WHERE id = ?").get(id);
-	if (!minister) throw new ServiceError(NOT_FOUND$1, 404);
-	check_parish_admin(session, minister.parroquia_id, "No tiene permiso para modificar ministros de otra parroquia.", "Solo el administrador de la parroquia puede modificar ministros.");
+function Af(e, t, n) {
+	let r = e.prepare("SELECT parroquia_id FROM ministros WHERE id = ?").get(n);
+	if (!r) throw new R(Df, 404);
+	Ze(t, r.parroquia_id, "No tiene permiso para modificar ministros de otra parroquia.", "Solo el administrador de la parroquia puede modificar ministros.");
 }
-function queue_minister(db, id) {
-	const current = db.prepare("SELECT client_id, version FROM ministros WHERE id = ?").get(id);
-	add_to_queue(db, "ministro", current.client_id, current.version);
+function jf(e, t) {
+	let n = e.prepare("SELECT client_id, version FROM ministros WHERE id = ?").get(t);
+	ft(e, "ministro", n.client_id, n.version);
 }
-function search_ministers(db, filters) {
-	const conditions = [];
-	const values = [];
-	if (filters.nombres) {
-		conditions.push("nombre LIKE ?");
-		values.push(`%${filters.nombres}%`);
-	}
-	if (filters.apellido_paterno) {
-		conditions.push("apellido_paterno LIKE ?");
-		values.push(`%${filters.apellido_paterno}%`);
-	}
-	if (filters.apellido_materno) {
-		conditions.push("apellido_materno LIKE ?");
-		values.push(`%${filters.apellido_materno}%`);
-	}
-	const words = (clean_text(filters.texto) ?? "").split(/\s+/).filter(Boolean);
-	for (const word of words) {
-		conditions.push(`(COALESCE(titulo, '') || ' ' || nombre || ' ' || apellido_paterno || ' ' || apellido_materno) LIKE ?`);
-		values.push(`%${word}%`);
-	}
-	if (Number.isInteger(filters.parroquia_id)) {
-		conditions.push("parroquia_id = ?");
-		values.push(filters.parroquia_id);
-	}
-	let where = "";
-	if (conditions.length > 0) where = "WHERE " + conditions.join(" AND ");
-	const page = page_of(filters, db.prepare(`SELECT COUNT(*) AS total FROM ministros ${where}`).get(...values).total);
-	const sort_column = SORT_COLUMNS$1[filters.orden ?? "nombres"] ?? SORT_COLUMNS$1.nombres;
+function Mf(e, t) {
+	let n = [], r = [];
+	t.nombres && (n.push("nombre LIKE ?"), r.push(`%${t.nombres}%`)), t.apellido_paterno && (n.push("apellido_paterno LIKE ?"), r.push(`%${t.apellido_paterno}%`)), t.apellido_materno && (n.push("apellido_materno LIKE ?"), r.push(`%${t.apellido_materno}%`));
+	let i = (z(t.texto) ?? "").split(/\s+/).filter(Boolean);
+	for (let e of i) n.push("(COALESCE(titulo, '') || ' ' || nombre || ' ' || apellido_paterno || ' ' || apellido_materno) LIKE ?"), r.push(`%${e}%`);
+	Number.isInteger(t.parroquia_id) && (n.push("parroquia_id = ?"), r.push(t.parroquia_id));
+	let a = "";
+	n.length > 0 && (a = "WHERE " + n.join(" AND "));
+	let o = De(t, e.prepare(`SELECT COUNT(*) AS total FROM ministros ${a}`).get(...r).total), s = Of[t.orden ?? "nombres"] ?? Of.nombres;
 	return {
-		resultados: db.prepare(`SELECT id FROM ministros ${where}
-			 ORDER BY ${sort_column} ${sort_direction(filters)}, id
-			 LIMIT ? OFFSET ?`).pluck().all(...values, 20, page.offset).map((id) => read_minister(db, id)),
-		total_paginas: page.total_pages
+		resultados: e.prepare(`SELECT id FROM ministros ${a}
+			 ORDER BY ${s} ${Oe(t)}, id
+			 LIMIT ? OFFSET ?`).pluck().all(...r, 20, o.offset).map((t) => gt(e, t)),
+		total_paginas: o.total_pages
 	};
 }
-function create_minister(db, session, minister) {
-	const parish_id = parish_for_new(session);
-	const values = clean_minister(minister);
-	const client_id = crypto.randomUUID();
-	return db.transaction(() => {
-		add_to_queue(db, "ministro", client_id, null);
-		const result = db.prepare("INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno) VALUES (?, ?, ?, ?, ?, ?)").run(client_id, parish_id, values.titulo, values.nombre, values.apellido_paterno, values.apellido_materno);
-		add_staff_history(db, session, "ministro", client_id, parish_id, "creado");
-		return Number(result.lastInsertRowid);
+function Nf(e, t, n) {
+	let r = Je(t), i = kf(n), a = crypto.randomUUID();
+	return e.transaction(() => {
+		ft(e, "ministro", a, null);
+		let n = e.prepare("INSERT INTO ministros (client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno) VALUES (?, ?, ?, ?, ?, ?)").run(a, r, i.titulo, i.nombre, i.apellido_paterno, i.apellido_materno);
+		return cr(e, t, "ministro", a, r, "creado"), Number(n.lastInsertRowid);
 	})();
 }
-function update_minister(db, session, minister) {
-	const id = positive_id(minister?.id, NOT_FOUND$1);
-	check_can_manage_minister(db, session, id);
-	const values = clean_minister(minister);
-	const before = db.prepare("SELECT client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE id = ?").get(id);
-	const detail = changes_text([
+function Pf(e, t, n) {
+	let r = B(n?.id, Df);
+	Af(e, t, r);
+	let i = kf(n), a = e.prepare("SELECT client_id, parroquia_id, titulo, nombre, apellido_paterno, apellido_materno FROM ministros WHERE id = ?").get(r), o = sr([
 		{
 			label: "Título",
-			before: before.titulo,
-			after: values.titulo
+			before: a.titulo,
+			after: i.titulo
 		},
 		{
 			label: "Nombre",
-			before: before.nombre,
-			after: values.nombre
+			before: a.nombre,
+			after: i.nombre
 		},
 		{
 			label: "Apellido paterno",
-			before: before.apellido_paterno,
-			after: values.apellido_paterno
+			before: a.apellido_paterno,
+			after: i.apellido_paterno
 		},
 		{
 			label: "Apellido materno",
-			before: before.apellido_materno,
-			after: values.apellido_materno
+			before: a.apellido_materno,
+			after: i.apellido_materno
 		}
 	]);
-	db.transaction(() => {
-		queue_minister(db, id);
-		db.prepare("UPDATE ministros SET titulo = ?, nombre = ?, apellido_paterno = ?, apellido_materno = ? WHERE id = ?").run(values.titulo, values.nombre, values.apellido_paterno, values.apellido_materno, id);
-		if (detail) add_staff_history(db, session, "ministro", before.client_id, before.parroquia_id, "editado", detail);
+	e.transaction(() => {
+		jf(e, r), e.prepare("UPDATE ministros SET titulo = ?, nombre = ?, apellido_paterno = ?, apellido_materno = ? WHERE id = ?").run(i.titulo, i.nombre, i.apellido_paterno, i.apellido_materno, r), o && cr(e, t, "ministro", a.client_id, a.parroquia_id, "editado", o);
 	})();
 }
-function toggle_minister_active(db, session, id) {
-	check_can_manage_minister(db, session, id);
-	const before = db.prepare("SELECT client_id, parroquia_id, activo FROM ministros WHERE id = ?").get(id);
-	db.transaction(() => {
-		queue_minister(db, id);
-		db.prepare("UPDATE ministros SET activo = NOT activo WHERE id = ?").run(id);
-		add_staff_history(db, session, "ministro", before.client_id, before.parroquia_id, before.activo === 1 ? "deshabilitado" : "habilitado");
+function Ff(e, t, n) {
+	Af(e, t, n);
+	let r = e.prepare("SELECT client_id, parroquia_id, activo FROM ministros WHERE id = ?").get(n);
+	e.transaction(() => {
+		jf(e, n), e.prepare("UPDATE ministros SET activo = NOT activo WHERE id = ?").run(n), cr(e, t, "ministro", r.client_id, r.parroquia_id, r.activo === 1 ? "deshabilitado" : "habilitado");
 	})();
 }
-var minister_routes = {
-	"ministers.search": (filters, { db }) => {
-		return search_ministers(db, filters);
-	},
-	"ministers.create": (minister, { db, session }) => {
-		return { id: create_minister(db, session, minister) };
-	},
-	"ministers.update": (minister, { db, session }) => {
-		update_minister(db, session, minister);
-		return { success: true };
-	},
-	"ministers.toggleActive": (payload, { db, session }) => {
-		toggle_minister_active(db, session, positive_id(payload.id, NOT_FOUND$1));
-		return { success: true };
-	}
-};
-//#endregion
-//#region electron/main/controllers/parishes.ts
-var LOGO_FORMAT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-function list_parishes(db) {
-	return db.prepare("SELECT id, nombre, ubicacion FROM parroquias WHERE activa = 1 ORDER BY nombre ASC").all();
+var If = {
+	"ministers.search": (e, { db: t }) => Mf(t, e),
+	"ministers.create": (e, { db: t, session: n }) => ({ id: Nf(t, n, e) }),
+	"ministers.update": (e, { db: t, session: n }) => (Pf(t, n, e), { success: !0 }),
+	"ministers.toggleActive": (e, { db: t, session: n }) => (Ff(t, n, B(e.id, Df)), { success: !0 })
+}, Lf = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+function Rf(e) {
+	return e.prepare("SELECT id, nombre, ubicacion FROM parroquias WHERE activa = 1 ORDER BY nombre ASC").all();
 }
-function logo_path(user_data_folder, parish_id) {
-	return path.join(user_data_folder, FILE_NAMES.logos_folder, `parroquia-${parish_id}.txt`);
+function zf(e, t) {
+	return s.join(e, Te.logos_folder, `parroquia-${t}.txt`);
 }
-function read_parish_logo(user_data_folder, parish_id) {
+function Bf(e, t) {
 	try {
-		return readFileSync(logo_path(user_data_folder, parish_id), "utf8");
+		return f(zf(e, t), "utf8");
 	} catch {
 		return null;
 	}
 }
-function save_parish_logo(user_data_folder, session, parish_id, logo) {
-	check_parish_admin(session, parish_id, "Solo puede cambiar el logo de su propia parroquia.", "Solo el administrador de la parroquia puede cambiar el logo.");
-	const file = logo_path(user_data_folder, parish_id);
-	if (logo === null) {
-		rmSync(file, { force: true });
+function Vf(e, t, n, r) {
+	Ze(t, n, "Solo puede cambiar el logo de su propia parroquia.", "Solo el administrador de la parroquia puede cambiar el logo.");
+	let i = zf(e, n);
+	if (r === null) {
+		h(i, { force: !0 });
 		return;
 	}
-	if (typeof logo !== "string" || logo.length > 4e5 || !LOGO_FORMAT.test(logo)) throw new ServiceError("El logo debe ser una imagen PNG, JPG o WEBP de hasta 300 KB.", 400);
-	mkdirSync(path.dirname(file), { recursive: true });
-	const temporary_file = `${file}.tmp`;
-	writeFileSync(temporary_file, logo, "utf8");
-	renameSync(temporary_file, file);
+	if (typeof r != "string" || r.length > 4e5 || !Lf.test(r)) throw new R("El logo debe ser una imagen PNG, JPG o WEBP de hasta 300 KB.", 400);
+	d(s.dirname(i), { recursive: !0 });
+	let a = `${i}.tmp`;
+	_(a, r, "utf8"), m(a, i);
 }
-var parish_routes = {
-	"parishes.list": (_payload, { db }) => {
-		return { parroquias: list_parishes(db) };
-	},
-	"parishes.logo": (payload, { user_data_folder }) => {
-		return { logo: read_parish_logo(user_data_folder, positive_id(payload.parroquia_id)) };
-	},
-	"parishes.saveLogo": (payload, { session, user_data_folder }) => {
-		save_parish_logo(user_data_folder, session, positive_id(payload.parroquia_id), payload.logo);
-		return { success: true };
-	}
-};
-//#endregion
-//#region electron/main/controllers/server.ts
-var server_routes = { "app.server": () => {
-	return { servidor: server_url() };
-} };
-//#endregion
-//#region electron/main/controllers/sacrament_index.ts
-var compare_text = new Intl.Collator("es", {
+var Hf = {
+	"parishes.list": (e, { db: t }) => ({ parroquias: Rf(t) }),
+	"parishes.logo": (e, { user_data_folder: t }) => ({ logo: Bf(t, B(e.parroquia_id)) }),
+	"parishes.saveLogo": (e, { session: t, user_data_folder: n }) => (Vf(n, t, B(e.parroquia_id), e.logo), { success: !0 })
+}, Uf = { "app.server": () => ({ servidor: ai() }) }, Wf = new Intl.Collator("es", {
 	sensitivity: "base",
-	numeric: true
+	numeric: !0
 }).compare;
-function check_request(session, type, parish_id) {
-	if (!is_sacrament_type(type)) throw new ServiceError("Tipo de sacramento no válido.", 404);
-	if (!Number.isInteger(parish_id) || parish_id <= 0) throw new ServiceError("Debe especificar la parroquia.", 400);
-	check_parish_read(session, parish_id, "No tiene permiso para imprimir el índice de otra parroquia.");
+function Gf(e, t, n) {
+	if (!bt(t)) throw new R("Tipo de sacramento no válido.", 404);
+	if (!Number.isInteger(n) || n <= 0) throw new R("Debe especificar la parroquia.", 400);
+	Xe(e, n, "No tiene permiso para imprimir el índice de otra parroquia.");
 }
-function list_index_books(db, session, type, parish_id) {
-	check_request(session, type, parish_id);
-	return db.prepare(`SELECT s.libro FROM sacramentos s
+function Kf(e, t, n, r) {
+	return Gf(t, n, r), e.prepare(`SELECT s.libro FROM sacramentos s
 			 WHERE s.tipo = ? AND s.parroquia_id = ? AND s.estado = 'vigente'
 			 GROUP BY s.libro
-			 ORDER BY ${book_start_sql("s")} DESC, ${book_number_sql("s.libro")} DESC, s.libro DESC`).pluck().all(type, parish_id);
+			 ORDER BY ${vt("s")} DESC, ${yt("s.libro")} DESC, s.libro DESC`).pluck().all(n, r);
 }
-function marriage_entries(db, parish_id, book) {
-	return db.prepare(`SELECT c1.nombres, c1.apellido_paterno, c1.apellido_materno,
-				c2.nombres AS conyuge_nombres, c2.apellido_paterno AS conyuge_apellido_paterno, c2.apellido_materno AS conyuge_apellido_materno,
-				s.libro, s.folio, s.numero
-			 FROM matrimonios m
-			 JOIN sacramentos s ON s.id = m.sacramento_id
-			 JOIN personas c1 ON c1.id = m.conyuge_1_id
-			 JOIN personas c2 ON c2.id = m.conyuge_2_id
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)`).all(parish_id, book, book).map((row) => ({
-		nombres: row.nombres,
-		apellido_paterno: row.apellido_paterno,
-		apellido_materno: row.apellido_materno,
+function qf(e, t, n) {
+	return e.prepare("SELECT c1.nombres, c1.apellido_paterno, c1.apellido_materno,\n				c2.nombres AS conyuge_nombres, c2.apellido_paterno AS conyuge_apellido_paterno, c2.apellido_materno AS conyuge_apellido_materno,\n				s.libro, s.folio, s.numero\n			 FROM matrimonios m\n			 JOIN sacramentos s ON s.id = m.sacramento_id\n			 JOIN personas c1 ON c1.id = m.conyuge_1_id\n			 JOIN personas c2 ON c2.id = m.conyuge_2_id\n			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)").all(t, n, n).map((e) => ({
+		nombres: e.nombres,
+		apellido_paterno: e.apellido_paterno,
+		apellido_materno: e.apellido_materno,
 		conyuge: {
-			nombres: row.conyuge_nombres,
-			apellido_paterno: row.conyuge_apellido_paterno,
-			apellido_materno: row.conyuge_apellido_materno
+			nombres: e.conyuge_nombres,
+			apellido_paterno: e.conyuge_apellido_paterno,
+			apellido_materno: e.conyuge_apellido_materno
 		},
-		libro: row.libro,
-		folio: row.folio,
-		numero: row.numero
+		libro: e.libro,
+		folio: e.folio,
+		numero: e.numero
 	}));
 }
-function person_entries(db, type, parish_id, book) {
-	return db.prepare(`SELECT pe.nombres, pe.apellido_paterno, pe.apellido_materno, s.libro, s.folio, s.numero
-			 FROM (${people_of(type)}) sub
+function Jf(e, t, n, r) {
+	return e.prepare(`SELECT pe.nombres, pe.apellido_paterno, pe.apellido_materno, s.libro, s.folio, s.numero
+			 FROM (${Ct(t)}) sub
 			 JOIN sacramentos s ON s.id = sub.sacramento_id
 			 JOIN personas pe ON pe.id = sub.persona_id
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)`).all(parish_id, book, book);
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND (? IS NULL OR s.libro = ?)`).all(n, r, r);
 }
-function get_index_entries(db, session, type, parish_id, book) {
-	check_request(session, type, parish_id);
-	let entries;
-	if (type === "matrimonio") entries = marriage_entries(db, parish_id, book);
-	else entries = person_entries(db, type, parish_id, book);
-	return entries.sort((a, b) => compare_text(a.apellido_paterno, b.apellido_paterno) || compare_text(a.apellido_materno, b.apellido_materno) || compare_text(a.nombres, b.nombres) || compare_text(a.libro, b.libro) || compare_text(a.folio, b.folio) || compare_text(a.numero, b.numero));
+function Yf(e, t, n, r, i) {
+	Gf(t, n, r);
+	let a;
+	return a = n === "matrimonio" ? qf(e, r, i) : Jf(e, n, r, i), a.sort((e, t) => Wf(e.apellido_paterno, t.apellido_paterno) || Wf(e.apellido_materno, t.apellido_materno) || Wf(e.nombres, t.nombres) || Wf(e.libro, t.libro) || Wf(e.folio, t.folio) || Wf(e.numero, t.numero));
 }
-var sacrament_index_routes = {
-	"sacramentIndex.books": (payload, { db, session }) => {
-		return { libros: list_index_books(db, session, payload.tipo, payload.parroquia_id) };
-	},
-	"sacramentIndex.entries": (payload, { db, session }) => {
-		return { entradas: get_index_entries(db, session, payload.tipo, payload.parroquia_id, payload.libro) };
-	}
-};
-//#endregion
-//#region electron/main/controllers/sacraments.ts
-var NAME_COLUMNS = [
+var Xf = {
+	"sacramentIndex.books": (e, { db: t, session: n }) => ({ libros: Kf(t, n, e.tipo, e.parroquia_id) }),
+	"sacramentIndex.entries": (e, { db: t, session: n }) => ({ entradas: Yf(t, n, e.tipo, e.parroquia_id, e.libro) })
+}, Zf = [
 	"nombres",
 	"apellido_paterno",
 	"apellido_materno"
 ];
-function check_type(value) {
-	if (!is_sacrament_type(value)) throw new ServiceError("Tipo de sacramento inválido.", 400);
-	return value;
+function Qf(e) {
+	if (!bt(e)) throw new R("Tipo de sacramento inválido.", 400);
+	return e;
 }
-var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-var NUMBER_PATTERN = /^\d+$/;
-function contains(conditions, values, text, sql) {
-	const clean = clean_text(text);
-	if (!clean) return;
-	conditions.push(`(${sql})`);
-	const count = sql.split("?").length - 1;
-	for (let i = 0; i < count; i++) values.push(`%${clean}%`);
+var $f = /^\d{4}-\d{2}-\d{2}$/, ep = /^\d+$/;
+function tp(e, t, n, r) {
+	let i = z(n);
+	if (!i) return;
+	e.push(`(${r})`);
+	let a = r.split("?").length - 1;
+	for (let e = 0; e < a; e++) t.push(`%${i}%`);
 }
-function range_condition(filter, sql, kind) {
-	if (!filter || typeof filter !== "object") return null;
-	const { operador, valor, hasta } = filter;
-	const first = clean_text(valor);
-	const second = clean_text(hasta);
-	if (!first || kind === "fecha" && !DATE_PATTERN.test(first)) return null;
-	if (operador === "=") {
-		if (kind === "fecha") return {
-			sql: `${sql} = ?`,
-			values: [first]
-		};
-		return {
-			sql: `${sql} = ? COLLATE NOCASE`,
-			values: [first]
-		};
+function np(e, t, n) {
+	if (!e || typeof e != "object") return null;
+	let { operador: r, valor: i, hasta: a } = e, o = z(i), s = z(a);
+	if (!o || n === "fecha" && !$f.test(o)) return null;
+	if (r === "=") return n === "fecha" ? {
+		sql: `${t} = ?`,
+		values: [o]
+	} : {
+		sql: `${t} = ? COLLATE NOCASE`,
+		values: [o]
+	};
+	let c = [];
+	if (r === "desde") c.push([">=", o]);
+	else if (r === "hasta") c.push(["<=", o]);
+	else if (r === "entre") c.push([">=", o]), s && (n === "registro" || $f.test(s)) && c.push(["<=", s]);
+	else return null;
+	let l = c.map(([e]) => e), u = c.map(([, e]) => e);
+	return n === "fecha" ? {
+		sql: l.map((e) => `${t} ${e} ?`).join(" AND "),
+		values: u
+	} : u.every((e) => ep.test(e)) ? {
+		sql: `${t} <> '' AND ${t} NOT GLOB '*[^0-9]*' AND ${l.map((e) => `CAST(${t} AS INTEGER) ${e} ?`).join(" AND ")}`,
+		values: u.map((e) => Number(e))
+	} : {
+		sql: l.map((e) => `${t} ${e} ? COLLATE NOCASE`).join(" AND "),
+		values: u
+	};
+}
+function rp(e, t, n, r, i) {
+	let a = [];
+	for (let e of r) {
+		let t = np(n, e, i);
+		if (!t) return;
+		a.push(t);
 	}
-	const bounds = [];
-	if (operador === "desde") bounds.push([">=", first]);
-	else if (operador === "hasta") bounds.push(["<=", first]);
-	else if (operador === "entre") {
-		bounds.push([">=", first]);
-		if (second && (kind === "registro" || DATE_PATTERN.test(second))) bounds.push(["<=", second]);
-	} else return null;
-	const signs = bounds.map(([sign]) => sign);
-	const limits = bounds.map(([, value]) => value);
-	if (kind === "fecha") return {
-		sql: signs.map((sign) => `${sql} ${sign} ?`).join(" AND "),
-		values: limits
-	};
-	if (!limits.every((value) => NUMBER_PATTERN.test(value))) return {
-		sql: signs.map((sign) => `${sql} ${sign} ? COLLATE NOCASE`).join(" AND "),
-		values: limits
-	};
-	return {
-		sql: `${sql} <> '' AND ${sql} NOT GLOB '*[^0-9]*' AND ${signs.map((sign) => `CAST(${sql} AS INTEGER) ${sign} ?`).join(" AND ")}`,
-		values: limits.map((value) => Number(value))
-	};
+	e.push(`(${a.map((e) => `(${e.sql})`).join(" OR ")})`);
+	for (let e of a) t.push(...e.values);
 }
-function add_range(conditions, values, filter, sqls, kind) {
-	const parts = [];
-	for (const sql of sqls) {
-		const part = range_condition(filter, sql, kind);
-		if (!part) return;
-		parts.push(part);
-	}
-	conditions.push(`(${parts.map((part) => `(${part.sql})`).join(" OR ")})`);
-	for (const part of parts) values.push(...part.values);
-}
-function advanced_filters(filters, type, aliases, conditions, values) {
-	for (const column of [
+function ip(e, t, n, r, i) {
+	for (let t of [
 		"libro",
 		"folio",
 		"numero"
-	]) add_range(conditions, values, filters[column], [`TRIM(s.${column})`], "registro");
-	add_range(conditions, values, filters.fecha_evento, ["s.fecha_evento"], "fecha");
-	add_range(conditions, values, filters.fecha_nacimiento, aliases.map((alias) => `${alias}.fecha_nacimiento`), "fecha");
-	add_range(conditions, values, filters.fecha_cambio, [`date(s.created_at, 'localtime')`, `date(s.updated_at, 'localtime')`], "fecha");
-	contains(conditions, values, filters.celebrante, `EXISTS (SELECT 1 FROM ministros mi WHERE mi.id = s.ministro_id
-			AND (COALESCE(mi.titulo, '') || ' ' || mi.nombre || ' ' || mi.apellido_paterno || ' ' || mi.apellido_materno) LIKE ?)`);
-	for (const column of [
+	]) rp(r, i, e[t], [`TRIM(s.${t})`], "registro");
+	rp(r, i, e.fecha_evento, ["s.fecha_evento"], "fecha"), rp(r, i, e.fecha_nacimiento, n.map((e) => `${e}.fecha_nacimiento`), "fecha"), rp(r, i, e.fecha_cambio, ["date(s.created_at, 'localtime')", "date(s.updated_at, 'localtime')"], "fecha"), tp(r, i, e.celebrante, "EXISTS (SELECT 1 FROM ministros mi WHERE mi.id = s.ministro_id\n			AND (COALESCE(mi.titulo, '') || ' ' || mi.nombre || ' ' || mi.apellido_paterno || ' ' || mi.apellido_materno) LIKE ?)");
+	for (let t of [
 		"padre",
 		"madre",
 		"dni"
-	]) contains(conditions, values, filters[column], aliases.map((alias) => `${alias}.${column} LIKE ?`).join(" OR "));
-	if (type === "matrimonio") contains(conditions, values, filters.padrino, "m.testigo_1 LIKE ? OR m.testigo_2 LIKE ? OR m.testigo_3 LIKE ? OR m.testigo_4 LIKE ?");
-	else contains(conditions, values, filters.padrino, "sub.padrino_1 LIKE ? OR sub.padrino_2 LIKE ?");
-	if (filters.estado === "vigente" || filters.estado === "anulado") {
-		conditions.push("s.estado = ?");
-		values.push(filters.estado);
-	}
-	if (filters.con_anotaciones === true) conditions.push(`TRIM(COALESCE(s.anotaciones, '')) <> ''`);
-	else if (filters.con_anotaciones === false) conditions.push(`TRIM(COALESCE(s.anotaciones, '')) = ''`);
+	]) tp(r, i, e[t], n.map((e) => `${e}.${t} LIKE ?`).join(" OR "));
+	t === "matrimonio" ? tp(r, i, e.padrino, "m.testigo_1 LIKE ? OR m.testigo_2 LIKE ? OR m.testigo_3 LIKE ? OR m.testigo_4 LIKE ?") : tp(r, i, e.padrino, "sub.padrino_1 LIKE ? OR sub.padrino_2 LIKE ?"), (e.estado === "vigente" || e.estado === "anulado") && (r.push("s.estado = ?"), i.push(e.estado)), e.con_anotaciones === !0 ? r.push("TRIM(COALESCE(s.anotaciones, '')) <> ''") : e.con_anotaciones === !1 && r.push("TRIM(COALESCE(s.anotaciones, '')) = ''");
 }
-function name_filters(filters, type, aliases) {
-	const conditions = [];
-	const values = [];
-	let parishes = [];
-	if (Array.isArray(filters.parroquias)) parishes = filters.parroquias.filter((id) => Number.isInteger(id));
-	if (parishes.length > 0) {
-		conditions.push(`s.parroquia_id IN (${parishes.map(() => "?").join(", ")})`);
-		values.push(...parishes);
-	} else if (Number.isInteger(filters.parroquia_id)) {
-		conditions.push("s.parroquia_id = ?");
-		values.push(filters.parroquia_id);
+function ap(e, t, n) {
+	let r = [], i = [], a = [];
+	Array.isArray(e.parroquias) && (a = e.parroquias.filter((e) => Number.isInteger(e))), a.length > 0 ? (r.push(`s.parroquia_id IN (${a.map(() => "?").join(", ")})`), i.push(...a)) : Number.isInteger(e.parroquia_id) && (r.push("s.parroquia_id = ?"), i.push(e.parroquia_id));
+	for (let t of Zf) {
+		let a = e[t];
+		if (a) {
+			r.push(`(${n.map((e) => at(e, t)).join(" OR ")})`);
+			for (let e = 0; e < n.length; e++) i.push(`%${a}%`, `%${a}%`);
+		}
 	}
-	for (const column of NAME_COLUMNS) {
-		const text = filters[column];
-		if (!text) continue;
-		conditions.push(`(${aliases.map((alias) => name_condition(alias, column)).join(" OR ")})`);
-		for (let i = 0; i < aliases.length; i++) values.push(`%${text}%`, `%${text}%`);
-	}
-	advanced_filters(filters, type, aliases, conditions, values);
-	let where = "";
-	if (conditions.length > 0) where = "WHERE " + conditions.join(" AND ");
-	return {
-		where,
-		values
+	ip(e, t, n, r, i);
+	let o = "";
+	return r.length > 0 && (o = "WHERE " + r.join(" AND ")), {
+		where: o,
+		values: i
 	};
 }
-function sort_order(filters, person_alias) {
-	const direction = sort_direction(filters);
-	if (filters.orden === "nombres" || filters.orden === "apellido_paterno" || filters.orden === "apellido_materno") return `${person_alias}.${filters.orden} ${direction}`;
-	return `${book_start_sql("s")} ${direction}, ${book_number_sql("s.libro")} ${direction}, s.libro ${direction},
-		CAST(s.folio AS INTEGER) ${direction}, s.folio ${direction},
-		CAST(s.numero AS INTEGER) ${direction}, s.numero ${direction}`;
+function op(e, t) {
+	let n = Oe(e);
+	return e.orden === "nombres" || e.orden === "apellido_paterno" || e.orden === "apellido_materno" ? `${t}.${e.orden} ${n}` : `${vt("s")} ${n}, ${yt("s.libro")} ${n}, s.libro ${n},
+		CAST(s.folio AS INTEGER) ${n}, s.folio ${n},
+		CAST(s.numero AS INTEGER) ${n}, s.numero ${n}`;
 }
-function search_sacraments(db, type, filters) {
-	let from = `FROM ${detail_table(type)} sub
+function sp(e, t, n) {
+	let r = `FROM ${xt(t)} sub
 		JOIN sacramentos s ON s.id = sub.sacramento_id
-		JOIN personas pe ON pe.id = sub.persona_id`;
-	let aliases = ["pe"];
-	if (type === "matrimonio") {
-		from = `FROM matrimonios m
-			JOIN sacramentos s ON s.id = m.sacramento_id
-			JOIN personas c1 ON c1.id = m.conyuge_1_id
-			JOIN personas c2 ON c2.id = m.conyuge_2_id`;
-		aliases = ["c1", "c2"];
-	}
-	const { where, values } = name_filters(filters, type, aliases);
-	const page = page_of(filters, db.prepare(`SELECT COUNT(*) AS total ${from} ${where}`).get(...values).total);
+		JOIN personas pe ON pe.id = sub.persona_id`, i = ["pe"];
+	t === "matrimonio" && (r = "FROM matrimonios m\n			JOIN sacramentos s ON s.id = m.sacramento_id\n			JOIN personas c1 ON c1.id = m.conyuge_1_id\n			JOIN personas c2 ON c2.id = m.conyuge_2_id", i = ["c1", "c2"]);
+	let { where: a, values: o } = ap(n, t, i), s = De(n, e.prepare(`SELECT COUNT(*) AS total ${r} ${a}`).get(...o).total);
 	return {
-		resultados: db.prepare(`SELECT s.id ${from} ${where}
-			 ORDER BY ${sort_order(filters, aliases[0])}, s.id
-			 LIMIT ? OFFSET ?`).pluck().all(...values, 20, page.offset).map((id) => read_record(db, id)),
-		total_paginas: page.total_pages
+		resultados: e.prepare(`SELECT s.id ${r} ${a}
+			 ORDER BY ${op(n, i[0])}, s.id
+			 LIMIT ? OFFSET ?`).pluck().all(...o, 20, s.offset).map((t) => Lt(e, t)),
+		total_paginas: s.total_pages
 	};
 }
-function check_notes(record, saved_notes) {
-	const notes = clean_text(record?.sacramento?.anotaciones);
-	if (notes === null || notes === saved_notes) return;
-	if (notes.length > 875) throw new ServiceError(`La anotación marginal puede tener hasta 875 caracteres, para que entre en la impresión.`, 400);
+function cp(e, t) {
+	let n = z(e?.sacramento?.anotaciones);
+	if (n !== null && n !== t && n.length > 875) throw new R("La anotación marginal puede tener hasta 875 caracteres, para que entre en la impresión.", 400);
 }
-function create_record(db, session, record) {
-	const type = check_type(record?.sacramento?.tipo);
-	const parish_id = parish_for_new(session);
-	check_dates(record);
-	check_notes(record, null);
-	const is_helper = session.role === "usuario";
-	return db.transaction(() => {
-		const people = insert_people(db, parish_id, record, !is_helper);
-		const client_id = crypto.randomUUID();
-		add_to_queue(db, type, client_id, null);
-		const sacrament_id = insert_sacrament(db, client_id, type, parish_id, record.sacramento);
-		insert_detail(db, sacrament_id, record, people.map((person) => person.id));
-		add_history(db, sacrament_id, session.user_id, "registrada");
-		const corrections = corrections_of(people);
-		if (corrections.length === 0) return sacrament_id;
-		if (is_helper) {
-			const requests = corrections.map((correction) => ({
-				...correction,
+function lp(e, t, n) {
+	let r = Qf(n?.sacramento?.tipo), i = Je(t);
+	Bt(n), cp(n, null);
+	let a = t.role === "usuario";
+	return e.transaction(() => {
+		let o = Wt(e, i, n, !a), s = crypto.randomUUID();
+		ft(e, r, s, null);
+		let c = jt(e, s, r, i, n.sacramento);
+		Kt(e, c, n, o.map((e) => e.id)), H(e, c, t.user_id, "registrada");
+		let l = Gt(o);
+		if (l.length === 0) return c;
+		if (a) {
+			let n = l.map((e) => ({
+				...e,
 				tipo: "nota_marginal"
 			}));
-			insert_requests(db, sacrament_id, session.user_id, requests);
-			add_history(db, sacrament_id, session.user_id, "cambio_pedido", requests);
-			return sacrament_id;
+			return Fe(e, c, t.user_id, n), H(e, c, t.user_id, "cambio_pedido", n), c;
 		}
-		for (const person of people) save_corrections(db, session, person.id, sacrament_id, person.corrections);
-		add_history(db, sacrament_id, session.user_id, "correccion", corrections);
-		return sacrament_id;
+		for (let n of o) it(e, t, n.id, c, n.corrections);
+		return H(e, c, t.user_id, "correccion", l), c;
 	})();
 }
-function update_as_admin(db, session, record) {
-	const sacrament_id = positive_id(record.sacramento?.id);
-	check_can_manage$1(db, session, sacrament_id, record.sacramento.tipo);
-	const saved = read_record(db, sacrament_id);
-	db.transaction(() => {
-		queue_sacrament(db, sacrament_id);
-		const result = save_edit(db, session, saved, record);
-		if (result.fields.length > 0) add_history(db, sacrament_id, session.user_id, "editada", result.fields);
-		if (result.corrections.length > 0) add_history(db, sacrament_id, session.user_id, "correccion", result.corrections);
-		resolve_on_edit(db, session, sacrament_id, record);
+function up(e, t, n) {
+	let r = B(n.sacramento?.id);
+	kt(e, t, r, n.sacramento.tipo);
+	let i = Lt(e, r);
+	e.transaction(() => {
+		Vt(e, r);
+		let a = Jt(e, t, i, n);
+		a.fields.length > 0 && H(e, r, t.user_id, "editada", a.fields), a.corrections.length > 0 && H(e, r, t.user_id, "correccion", a.corrections), sn(e, t, r, n);
 	})();
 }
-function update_record(db, session, record) {
-	check_type(record?.sacramento?.tipo);
-	const sacrament_id = positive_id(record.sacramento?.id);
-	check_notes(record, db.prepare("SELECT anotaciones FROM sacramentos WHERE id = ?").pluck().get(sacrament_id) ?? null);
-	if (session.role === "usuario") request_changes(db, session, record);
-	else update_as_admin(db, session, record);
+function dp(e, t, n) {
+	Qf(n?.sacramento?.tipo);
+	let r = B(n.sacramento?.id);
+	cp(n, e.prepare("SELECT anotaciones FROM sacramentos WHERE id = ?").pluck().get(r) ?? null), t.role === "usuario" ? tn(e, t, n) : up(e, t, n);
 }
-function annul_sacrament(db, session, sacrament_id, reason) {
-	const row = db.prepare("SELECT tipo, estado FROM sacramentos WHERE id = ?").get(sacrament_id);
-	if (!row) throw new ServiceError(NOT_FOUND$2, 404);
-	check_can_manage$1(db, session, sacrament_id, row.tipo);
-	if (row.estado === "anulado") throw new ServiceError("La partida ya está anulada.", 400);
-	const clean_reason = clean_text(reason);
-	if (!clean_reason) throw new ServiceError("El motivo de anulación es requerido.", 400);
-	db.transaction(() => {
-		queue_sacrament(db, sacrament_id);
-		db.prepare(`UPDATE sacramentos
-			 SET estado = 'anulado', anulado_por_usuario_id = ?, anulado_en = ?, motivo_anulacion = ?
-			 WHERE id = ?`).run(session.user_id, (/* @__PURE__ */ new Date()).toISOString(), clean_reason, sacrament_id);
-		add_history(db, sacrament_id, session.user_id, "anulada", [], clean_reason);
+function fp(e, t, n, r) {
+	let i = e.prepare("SELECT tipo, estado FROM sacramentos WHERE id = ?").get(n);
+	if (!i) throw new R(Nt, 404);
+	if (kt(e, t, n, i.tipo), i.estado === "anulado") throw new R("La partida ya está anulada.", 400);
+	let a = z(r);
+	if (!a) throw new R("El motivo de anulación es requerido.", 400);
+	e.transaction(() => {
+		Vt(e, n), e.prepare("UPDATE sacramentos\n			 SET estado = 'anulado', anulado_por_usuario_id = ?, anulado_en = ?, motivo_anulacion = ?\n			 WHERE id = ?").run(t.user_id, (/* @__PURE__ */ new Date()).toISOString(), a, n), H(e, n, t.user_id, "anulada", [], a);
 	})();
 }
-function restore_sacrament(db, session, sacrament_id, reason) {
-	const row = db.prepare("SELECT tipo, estado FROM sacramentos WHERE id = ?").get(sacrament_id);
-	if (!row) throw new ServiceError(NOT_FOUND$2, 404);
-	check_can_manage$1(db, session, sacrament_id, row.tipo);
-	if (row.estado !== "anulado") throw new ServiceError("La partida no está anulada.", 400);
-	const clean_reason = clean_text(reason);
-	if (!clean_reason) throw new ServiceError("El motivo para rehabilitar la partida es requerido.", 400);
-	db.transaction(() => {
-		queue_sacrament(db, sacrament_id);
-		db.prepare(`UPDATE sacramentos
-			 SET estado = 'vigente', anulado_por_usuario_id = NULL, anulado_en = NULL, motivo_anulacion = NULL
-			 WHERE id = ?`).run(sacrament_id);
-		add_history(db, sacrament_id, session.user_id, "rehabilitada", [], clean_reason);
+function pp(e, t, n, r) {
+	let i = e.prepare("SELECT tipo, estado FROM sacramentos WHERE id = ?").get(n);
+	if (!i) throw new R(Nt, 404);
+	if (kt(e, t, n, i.tipo), i.estado !== "anulado") throw new R("La partida no está anulada.", 400);
+	let a = z(r);
+	if (!a) throw new R("El motivo para rehabilitar la partida es requerido.", 400);
+	e.transaction(() => {
+		Vt(e, n), e.prepare("UPDATE sacramentos\n			 SET estado = 'vigente', anulado_por_usuario_id = NULL, anulado_en = NULL, motivo_anulacion = NULL\n			 WHERE id = ?").run(n), H(e, n, t.user_id, "rehabilitada", [], a);
 	})();
 }
-function sacrament_history(db, session, sacrament_id) {
-	if (session.role === "usuario") throw new ServiceError("Solo un administrador puede ver el historial de una partida.", 403);
-	check_parish_read(session, read_record(db, sacrament_id).sacramento.parroquia_id, "Solo puede ver el historial de las partidas de su parroquia.");
-	return read_history(db, sacrament_id);
+function mp(e, t, n) {
+	if (t.role === "usuario") throw new R("Solo un administrador puede ver el historial de una partida.", 403);
+	return Xe(t, Lt(e, n).sacramento.parroquia_id, "Solo puede ver el historial de las partidas de su parroquia."), He(e, n);
 }
-var sacrament_routes = {
-	"sacraments.search": (payload, { db }) => {
-		return search_sacraments(db, check_type(payload.tipo), payload);
-	},
-	"sacraments.get": (payload, { db }) => {
-		return read_record(db, positive_id(payload.id));
-	},
-	"sacraments.create": (record, { db, session }) => {
-		return { id: create_record(db, session, record) };
-	},
-	"sacraments.update": (record, { db, session }) => {
-		update_record(db, session, record);
-		return { success: true };
-	},
-	"sacraments.annul": (payload, { db, session }) => {
-		annul_sacrament(db, session, positive_id(payload.id), payload.motivo_anulacion);
-		return { success: true };
-	},
-	"sacraments.restore": (payload, { db, session }) => {
-		restore_sacrament(db, session, positive_id(payload.id), payload.motivo);
-		return { success: true };
-	},
-	"sacraments.history": (payload, { db, session }) => {
-		return { historial: sacrament_history(db, session, positive_id(payload.id)) };
-	}
-};
-//#endregion
-//#region electron/main/controllers/statistics.ts
-var SACRAMENTS = [
+var hp = {
+	"sacraments.search": (e, { db: t }) => sp(t, Qf(e.tipo), e),
+	"sacraments.get": (e, { db: t }) => Lt(t, B(e.id)),
+	"sacraments.create": (e, { db: t, session: n }) => ({ id: lp(t, n, e) }),
+	"sacraments.update": (e, { db: t, session: n }) => (dp(t, n, e), { success: !0 }),
+	"sacraments.annul": (e, { db: t, session: n }) => (fp(t, n, B(e.id), e.motivo_anulacion), { success: !0 }),
+	"sacraments.restore": (e, { db: t, session: n }) => (pp(t, n, B(e.id), e.motivo), { success: !0 }),
+	"sacraments.history": (e, { db: t, session: n }) => ({ historial: mp(t, n, B(e.id)) })
+}, gp = [
 	"bautismo",
 	"confirmacion",
 	"matrimonio"
-];
-var TREND_YEARS = 10;
-var TOP_MINISTERS = 8;
-var EVENT_DATE = "COALESCE(s.fecha_evento, s.fecha_emision)";
-var HAS_YEAR = `${EVENT_DATE} GLOB '[0-9][0-9][0-9][0-9]*'`;
-var HAS_MONTH = `${EVENT_DATE} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]*'`;
-var HAS_FULL_DATE = `${EVENT_DATE} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`;
-var CHILDHOOD_BANDS = [
+], _p = 10, vp = 8, $ = "COALESCE(s.fecha_evento, s.fecha_emision)", yp = `${$} GLOB '[0-9][0-9][0-9][0-9]*'`, bp = `${$} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]*'`, xp = `${$} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`, Sp = [
 	{
 		label: "0 a 1 año",
 		to: 1
@@ -10306,10 +6983,9 @@ var CHILDHOOD_BANDS = [
 		label: "Más de 50 años",
 		to: Infinity
 	}
-];
-var AGE_BANDS = {
-	bautismo: CHILDHOOD_BANDS,
-	confirmacion: CHILDHOOD_BANDS,
+], Cp = {
+	bautismo: Sp,
+	confirmacion: Sp,
 	matrimonio: [
 		{
 			label: "18 años o menos",
@@ -10337,682 +7013,503 @@ var AGE_BANDS = {
 		}
 	]
 };
-function zero_counts() {
+function wp() {
 	return {
 		bautismo: 0,
 		confirmacion: 0,
 		matrimonio: 0
 	};
 }
-function two_digits(value) {
-	return String(value).padStart(2, "0");
+function Tp(e) {
+	return String(e).padStart(2, "0");
 }
-var PARTIAL_DATE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/;
-function had_birthday_by(birth, event) {
-	const [, , birth_month, birth_day] = birth;
-	const [, , event_month, event_day] = event;
-	if (!birth_month || !event_month) return null;
-	if (event_month !== birth_month) return event_month > birth_month;
-	if (!birth_day || !event_day) return null;
-	return event_day >= birth_day;
+var Ep = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/;
+function Dp(e, t) {
+	let [, , n, r] = e, [, , i, a] = t;
+	return !n || !i ? null : i === n ? !r || !a ? null : a >= r : i > n;
 }
-function age_at(birth_date, event_date) {
-	const birth = PARTIAL_DATE.exec(birth_date ?? "");
-	const event = PARTIAL_DATE.exec(event_date);
-	if (!birth || !event || birth[0] !== birth_date) return null;
-	const had_birthday = had_birthday_by(birth, event);
-	if (had_birthday === null) return null;
-	let age = Number(event[1]) - Number(birth[1]);
-	if (!had_birthday) age -= 1;
-	if (age < 0 || age > 130) return null;
-	return age;
+function Op(e, t) {
+	let n = Ep.exec(e ?? ""), r = Ep.exec(t);
+	if (!n || !r || n[0] !== e) return null;
+	let i = Dp(n, r);
+	if (i === null) return null;
+	let a = Number(r[1]) - Number(n[1]);
+	return i || --a, a < 0 || a > 130 ? null : a;
 }
-function get_statistics(db, parish_id, requested_year, now = /* @__PURE__ */ new Date()) {
-	const current_year = now.getFullYear();
-	const current_month = two_digits(now.getMonth() + 1);
-	const today = `${current_month}-${two_digits(now.getDate())}`;
-	const years_with_records = db.prepare(`SELECT DISTINCT CAST(substr(${EVENT_DATE}, 1, 4) AS INTEGER) AS year
+function kp(e, t, n, r = /* @__PURE__ */ new Date()) {
+	let i = r.getFullYear(), a = Tp(r.getMonth() + 1), o = `${a}-${Tp(r.getDate())}`, s = e.prepare(`SELECT DISTINCT CAST(substr(${$}, 1, 4) AS INTEGER) AS year
 			 FROM sacramentos s
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${HAS_YEAR}`).pluck().all(parish_id);
-	const oldest_year = Math.min(...years_with_records, current_year);
-	const newest_year = Math.max(...years_with_records, current_year);
-	const years = [];
-	for (let item = newest_year; item >= oldest_year; item--) years.push(item);
-	let year = current_year;
-	if (years.includes(requested_year)) year = requested_year;
-	const is_current_year = year === current_year;
-	const count_where = (condition, ...values) => {
-		const counts = zero_counts();
-		const rows = db.prepare(`SELECT s.tipo, COUNT(*) AS total
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${yp}`).pluck().all(t), c = Math.min(...s, i), l = Math.max(...s, i), u = [];
+	for (let e = l; e >= c; e--) u.push(e);
+	let d = i;
+	u.includes(n) && (d = n);
+	let f = d === i, p = (n, ...r) => {
+		let i = wp(), a = e.prepare(`SELECT s.tipo, COUNT(*) AS total
 				 FROM sacramentos s
-				 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${condition}
-				 GROUP BY s.tipo`).all(parish_id, ...values);
-		for (const row of rows) counts[row.tipo] = row.total;
-		return counts;
+				 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${n}
+				 GROUP BY s.tipo`).all(t, ...r);
+		for (let e of a) i[e.tipo] = e.total;
+		return i;
+	}, m = `${yp} AND substr(${$}, 1, 4) = ?`, h = f ? p(`${xp} AND substr(${$}, 1, 10) BETWEEN ? AND ?`, `${d - 1}-01-01`, `${d - 1}-${o}`) : p(m, String(d - 1)), g = p(m, String(d)), _ = p(`substr(${$}, 1, 7) = ?`, `${i}-${a}`), v = p(yp), y = {};
+	for (let e of gp) y[e] = {
+		anio: g[e],
+		anterior: h[e],
+		mes: _[e],
+		historico: v[e]
 	};
-	const in_year = `${HAS_YEAR} AND substr(${EVENT_DATE}, 1, 4) = ?`;
-	const previous_year = is_current_year ? count_where(`${HAS_FULL_DATE} AND substr(${EVENT_DATE}, 1, 10) BETWEEN ? AND ?`, `${year - 1}-01-01`, `${year - 1}-${today}`) : count_where(in_year, String(year - 1));
-	const selected_year = count_where(in_year, String(year));
-	const this_month = count_where(`substr(${EVENT_DATE}, 1, 7) = ?`, `${current_year}-${current_month}`);
-	const all_time = count_where(HAS_YEAR);
-	const totals = {};
-	for (const type of SACRAMENTS) totals[type] = {
-		anio: selected_year[type],
-		anterior: previous_year[type],
-		mes: this_month[type],
-		historico: all_time[type]
-	};
-	const monthly = [];
-	for (let month = 1; month <= 12; month++) monthly.push({
-		mes: month,
-		...zero_counts()
+	let b = [];
+	for (let e = 1; e <= 12; e++) b.push({
+		mes: e,
+		...wp()
 	});
-	const month_rows = db.prepare(`SELECT s.tipo, CAST(substr(${EVENT_DATE}, 6, 2) AS INTEGER) AS mes, COUNT(*) AS total
+	let x = e.prepare(`SELECT s.tipo, CAST(substr(${$}, 6, 2) AS INTEGER) AS mes, COUNT(*) AS total
 			 FROM sacramentos s
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${HAS_MONTH} AND substr(${EVENT_DATE}, 1, 4) = ?
-			 GROUP BY s.tipo, mes`).all(parish_id, String(year));
-	for (const row of month_rows) if (monthly[row.mes - 1]) monthly[row.mes - 1][row.tipo] = row.total;
-	const first_year = Math.max(Math.min(...years), year - TREND_YEARS + 1);
-	const trend = [];
-	for (let trend_year = first_year; trend_year <= year; trend_year++) trend.push({
-		anio: trend_year,
-		...zero_counts()
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${bp} AND substr(${$}, 1, 4) = ?
+			 GROUP BY s.tipo, mes`).all(t, String(d));
+	for (let e of x) b[e.mes - 1] && (b[e.mes - 1][e.tipo] = e.total);
+	let ee = Math.max(Math.min(...u), d - _p + 1), S = [];
+	for (let e = ee; e <= d; e++) S.push({
+		anio: e,
+		...wp()
 	});
-	const trend_rows = db.prepare(`SELECT s.tipo, CAST(substr(${EVENT_DATE}, 1, 4) AS INTEGER) AS anio, COUNT(*) AS total
+	let C = e.prepare(`SELECT s.tipo, CAST(substr(${$}, 1, 4) AS INTEGER) AS anio, COUNT(*) AS total
 			 FROM sacramentos s
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${HAS_YEAR}
-			 GROUP BY s.tipo, anio`).all(parish_id);
-	for (const row of trend_rows) {
-		const point = trend.find((item) => item.anio === row.anio);
-		if (point) point[row.tipo] = row.total;
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${yp}
+			 GROUP BY s.tipo, anio`).all(t);
+	for (let e of C) {
+		let t = S.find((t) => t.anio === e.anio);
+		t && (t[e.tipo] = e.total);
 	}
-	const people = db.prepare(`SELECT s.tipo, ${EVENT_DATE} AS fecha, pe.fecha_nacimiento
-			 FROM (${PEOPLE_OF_ALL_SACRAMENTS}) sub
+	let w = e.prepare(`SELECT s.tipo, ${$} AS fecha, pe.fecha_nacimiento
+			 FROM (${wt}) sub
 			 JOIN sacramentos s ON s.id = sub.sacramento_id
 			 JOIN personas pe ON pe.id = sub.persona_id
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${HAS_YEAR} AND substr(${EVENT_DATE}, 1, 4) = ?`).all(parish_id, String(year));
-	const ages = {};
-	for (const type of SACRAMENTS) {
-		const bands = AGE_BANDS[type].map(() => 0);
-		let age_sum = 0;
-		let with_age = 0;
-		let without_age = 0;
-		for (const person of people) {
-			if (person.tipo !== type) continue;
-			const age = age_at(person.fecha_nacimiento, person.fecha);
-			if (age === null) {
-				without_age += 1;
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${yp} AND substr(${$}, 1, 4) = ?`).all(t, String(d)), T = {};
+	for (let e of gp) {
+		let t = Cp[e].map(() => 0), n = 0, r = 0, i = 0;
+		for (let a of w) {
+			if (a.tipo !== e) continue;
+			let o = Op(a.fecha_nacimiento, a.fecha);
+			if (o === null) {
+				i += 1;
 				continue;
 			}
-			const band = AGE_BANDS[type].findIndex((item) => age <= item.to);
-			bands[band] += 1;
-			age_sum += age;
-			with_age += 1;
+			let s = Cp[e].findIndex((e) => o <= e.to);
+			t[s] += 1, n += o, r += 1;
 		}
-		let average = null;
-		if (with_age > 0) average = Math.round(age_sum / with_age * 10) / 10;
-		ages[type] = {
-			bandas: bands,
-			sinDato: without_age,
-			promedio: average
+		let a = null;
+		r > 0 && (a = Math.round(n / r * 10) / 10), T[e] = {
+			bandas: t,
+			sinDato: i,
+			promedio: a
 		};
 	}
-	const ministers = db.prepare(`SELECT min.nombre || ' ' || min.apellido_paterno || ' ' || min.apellido_materno AS nombre, COUNT(*) AS total
+	let E = e.prepare(`SELECT min.nombre || ' ' || min.apellido_paterno || ' ' || min.apellido_materno AS nombre, COUNT(*) AS total
 			 FROM sacramentos s
 			 JOIN ministros min ON min.id = s.ministro_id
-			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${HAS_YEAR} AND substr(${EVENT_DATE}, 1, 4) = ?
+			 WHERE s.parroquia_id = ? AND s.estado = 'vigente' AND ${yp} AND substr(${$}, 1, 4) = ?
 			 GROUP BY min.id
 			 ORDER BY total DESC, nombre
-			 LIMIT ?`).all(parish_id, String(year), TOP_MINISTERS);
-	const register = db.prepare(`SELECT
+			 LIMIT ?`).all(t, String(d), vp), D = e.prepare(`SELECT
 				COALESCE(SUM(s.estado = 'anulado'), 0) AS anuladas,
 				COALESCE(SUM(s.estado = 'vigente' AND EXISTS (SELECT 1 FROM cambios_persona c WHERE c.sacramento_id = s.id AND c.estado = 'aprobado')), 0) AS conCorrecciones
 			 FROM sacramentos s
-			 WHERE s.parroquia_id = ? AND ${HAS_YEAR} AND substr(${EVENT_DATE}, 1, 4) = ?`).get(parish_id, String(year));
+			 WHERE s.parroquia_id = ? AND ${yp} AND substr(${$}, 1, 4) = ?`).get(t, String(d));
 	return {
-		anios: years,
-		anio: year,
-		esAnioActual: is_current_year,
-		totales: totals,
-		mensual: monthly,
-		tendencia: trend,
-		bandasEdad: Object.fromEntries(SACRAMENTS.map((type) => [type, AGE_BANDS[type].map((band) => band.label)])),
-		edades: ages,
-		ministros: ministers,
-		registro: register
+		anios: u,
+		anio: d,
+		esAnioActual: f,
+		totales: y,
+		mensual: b,
+		tendencia: S,
+		bandasEdad: Object.fromEntries(gp.map((e) => [e, Cp[e].map((e) => e.label)])),
+		edades: T,
+		ministros: E,
+		registro: D
 	};
 }
-var statistics_routes = { "statistics.get": (payload, { db }) => {
-	return get_statistics(db, positive_id(payload.parroquia_id), payload.anio);
-} };
-//#endregion
-//#region electron/main/controllers/sync.ts
-var sync_routes = {
-	"sync.status": () => {
-		return get_sync_status();
-	},
-	"sync.run": async () => {
-		await sync_now();
-		return get_sync_status();
-	},
-	"sync.resolve": async (payload) => {
-		await resolve_sync_conflict(payload.entidad, payload.client_id, payload.eleccion);
-		return get_sync_status();
-	},
-	"sync.conflictDetail": (payload) => {
-		return read_conflict_detail(payload.entidad, payload.client_id);
-	},
-	"sync.dismissNotice": () => {
-		dismiss_sync_notice();
-		return { success: true };
-	}
-};
-//#endregion
-//#region shared/users.ts
-var USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,50}$/;
-function password_error(password) {
-	if (password.length < 6) return `La contraseña debe tener al menos 6 caracteres.`;
-	if (/\s/.test(password)) return "La contraseña no puede tener espacios.";
-	return null;
+var Ap = { "statistics.get": (e, { db: t }) => kp(t, B(e.parroquia_id), e.anio) }, jp = {
+	"sync.status": () => Qi(),
+	"sync.run": async () => (await J(), Qi()),
+	"sync.resolve": async (e) => (await na(e.entidad, e.client_id, e.eleccion), Qi()),
+	"sync.conflictDetail": (e) => ta(e.entidad, e.client_id),
+	"sync.dismissNotice": () => (ra(), { success: !0 })
+}, Mp = /^[A-Za-z0-9._-]{3,50}$/;
+function Np(e) {
+	return e.length < 6 ? "La contraseña debe tener al menos 6 caracteres." : /\s/.test(e) ? "La contraseña no puede tener espacios." : null;
 }
-function is_role(value) {
-	return ROLES.includes(value);
+function Pp(e) {
+	return ha.includes(e);
 }
-function role_parish_error(target) {
-	if (target.rol === "admin_general" && target.parroquia_id !== null) return "Un administrador general no pertenece a ninguna parroquia.";
-	if (target.rol !== "admin_general" && target.parroquia_id === null) return "Debe seleccionar una parroquia.";
-	return null;
+function Fp(e) {
+	return e.rol === "admin_general" && e.parroquia_id !== null ? "Un administrador general no pertenece a ninguna parroquia." : e.rol !== "admin_general" && e.parroquia_id === null ? "Debe seleccionar una parroquia." : null;
 }
-function parish_admin_reason(actor, target, action) {
-	if (target.parroquia_id !== actor.parroquia_id) return `Solo puede ${action} cuentas de su propia parroquia.`;
-	if (target.otras_parroquias) return `Esta cuenta también trabaja en otras parroquias: solo el administrador general puede ${action}la.`;
-	if (target.rol === "usuario") return null;
-	if (target.rol === "admin_parroquia" && actor.principal) return null;
-	if (target.rol === "admin_parroquia") return `Solo el administrador principal de la parroquia puede ${action} a otros administradores.`;
-	return "El administrador de una parroquia no gestiona administradores generales.";
+function Ip(e, t, n) {
+	return t.parroquia_id === e.parroquia_id ? t.otras_parroquias ? `Esta cuenta también trabaja en otras parroquias: solo el administrador general puede ${n}la.` : t.rol === "usuario" || t.rol === "admin_parroquia" && e.principal ? null : t.rol === "admin_parroquia" ? `Solo el administrador principal de la parroquia puede ${n} a otros administradores.` : "El administrador de una parroquia no gestiona administradores generales." : `Solo puede ${n} cuentas de su propia parroquia.`;
 }
-function cannot_create(actor, target) {
-	if (actor.rol === "admin_general") {
-		if (target.rol === "admin_general" && !actor.principal) return "Solo el administrador principal puede crear administradores generales.";
-		return null;
-	}
-	if (actor.rol === "admin_parroquia") return parish_admin_reason(actor, target, "crear");
-	return "No tiene permiso para gestionar usuarios.";
+function Lp(e, t) {
+	return e.rol === "admin_general" ? t.rol === "admin_general" && !e.principal ? "Solo el administrador principal puede crear administradores generales." : null : e.rol === "admin_parroquia" ? Ip(e, t, "crear") : "No tiene permiso para gestionar usuarios.";
 }
-function cannot_modify(actor, target) {
-	if (target.id === actor.id) return null;
-	if (actor.rol === "admin_general") {
-		if (target.rol === "admin_general" && !actor.principal) return "Solo el administrador principal puede modificar a otros administradores generales.";
-		return null;
-	}
-	if (actor.rol === "admin_parroquia") return parish_admin_reason(actor, target, "modificar");
-	return "No tiene permiso para gestionar usuarios.";
+function Rp(e, t) {
+	return t.id === e.id ? null : e.rol === "admin_general" ? t.rol === "admin_general" && !e.principal ? "Solo el administrador principal puede modificar a otros administradores generales." : null : e.rol === "admin_parroquia" ? Ip(e, t, "modificar") : "No tiene permiso para gestionar usuarios.";
 }
-function cannot_disable(target) {
-	if (target.principal || target.principal_en_otra) return "No se puede deshabilitar al administrador principal: primero pase la marca de principal a otro administrador.";
-	return null;
+function zp(e) {
+	return e.principal || e.principal_en_otra ? "No se puede deshabilitar al administrador principal: primero pase la marca de principal a otro administrador." : null;
 }
-function cannot_change_parishes(actor, target) {
-	if (actor.rol !== "admin_general") return "Solo el administrador general puede agregar o quitar parroquias de una cuenta.";
-	if (target.rol === "admin_general") return "Un administrador general no pertenece a ninguna parroquia.";
-	return null;
+function Bp(e, t) {
+	return e.rol === "admin_general" ? t.rol === "admin_general" ? "Un administrador general no pertenece a ninguna parroquia." : null : "Solo el administrador general puede agregar o quitar parroquias de una cuenta.";
 }
-function can_manage_users(role) {
-	return role === "admin_general" || role === "admin_parroquia";
+function Vp(e) {
+	return e === "admin_general" || e === "admin_parroquia";
 }
 //#endregion
 //#region electron/main/controllers/users.ts
-var NOT_FOUND = "Usuario no encontrado.";
-var PARISHES_NEED_INTERNET = "Agregar o quitar parroquias necesita conexión a internet: la cuenta tiene que estar en el servidor.";
-var SORT_COLUMNS = {
+var Hp = "Usuario no encontrado.", Up = "Agregar o quitar parroquias necesita conexión a internet: la cuenta tiene que estar en el servidor.", Wp = {
 	nombres: "nombre",
 	apellido_paterno: "apellido_paterno",
 	apellido_materno: "apellido_materno"
-};
-var ROLE_NAMES = {
+}, Gp = {
 	admin_general: "Administrador general",
 	admin_parroquia: "Administrador de parroquia",
 	usuario: "Usuario"
 };
-function check_can_manage(session) {
-	if (!can_manage_users(session.role)) throw new ServiceError("Solo un administrador puede gestionar usuarios.", 403);
+function Kp(e) {
+	if (!Vp(e.role)) throw new R("Solo un administrador puede gestionar usuarios.", 403);
 }
-function actor_of(db, session) {
-	return actor_in_parish(db, session.user_id, session.role, session.parish_id);
+function qp(e, t) {
+	return Wr(e, t.user_id, t.role, t.parish_id);
 }
-function read_target(db, session, user_id) {
-	const target = read_target_in_parish(db, user_id, session.parish_id);
-	if (!target) throw new ServiceError(NOT_FOUND, 404);
-	return target;
+function Jp(e, t, n) {
+	let r = Gr(e, n, t.parish_id);
+	if (!r) throw new R(Hp, 404);
+	return r;
 }
-function becomes_principal(db, role, parish_id) {
-	if (role !== "admin_parroquia") return 0;
-	return db.prepare("SELECT 1 FROM membresias WHERE principal = 1 AND parroquia_id = ?").get(parish_id) !== void 0 ? 0 : 1;
+function Yp(e, t, n) {
+	return t === "admin_parroquia" ? +(e.prepare("SELECT 1 FROM membresias WHERE principal = 1 AND parroquia_id = ?").get(n) === void 0) : 0;
 }
-function check_password(password, required) {
-	if (!password && !required) return;
-	const reason = password_error(password);
-	if (reason) throw new ServiceError(reason, 400);
+function Xp(e, t) {
+	if (!e && !t) return;
+	let n = Np(e);
+	if (n) throw new R(n, 400);
 }
-function clean_names(user) {
-	const nombre = clean_text(user?.nombre);
-	const apellido_paterno = clean_text(user?.apellido_paterno);
-	if (!nombre || !apellido_paterno) throw new ServiceError("Nombre y apellido paterno son requeridos.", 400);
+function Zp(e) {
+	let t = z(e?.nombre), n = z(e?.apellido_paterno);
+	if (!t || !n) throw new R("Nombre y apellido paterno son requeridos.", 400);
 	return {
-		nombre,
-		apellido_paterno,
-		apellido_materno: clean_text(user.apellido_materno) ?? ""
+		nombre: t,
+		apellido_paterno: n,
+		apellido_materno: z(e.apellido_materno) ?? ""
 	};
 }
-function save_password(db, user_id, hash) {
-	db.prepare("UPDATE usuarios SET password_hash_pendiente = ? WHERE id = ?").run(hash, user_id);
-	db.prepare(`INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)
-		 ON CONFLICT (usuario_id) DO UPDATE SET
-			verificador = excluded.verificador,
-			actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`).run(user_id, hash);
+function Qp(e, t, n) {
+	e.prepare("UPDATE usuarios SET password_hash_pendiente = ? WHERE id = ?").run(n, t), e.prepare("INSERT INTO credenciales_locales (usuario_id, verificador) VALUES (?, ?)\n		 ON CONFLICT (usuario_id) DO UPDATE SET\n			verificador = excluded.verificador,\n			actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").run(t, n);
 }
-function read_additional_parishes(db, user_id) {
-	return db.prepare(`SELECT up.parroquia_id, ${parish_label_sql("p")} AS parroquia_nombre, up.rol, up.principal
+function $p(e, t) {
+	return e.prepare(`SELECT up.parroquia_id, ${Vr("p")} AS parroquia_nombre, up.rol, up.principal
 			 FROM usuario_parroquias up
 			 JOIN parroquias p ON p.id = up.parroquia_id
 			 WHERE up.usuario_id = ?
-			 ORDER BY p.nombre`).all(user_id);
+			 ORDER BY p.nombre`).all(t);
 }
-function search_users(db, session, filters) {
-	check_can_manage(session);
-	const conditions = [];
-	const values = [];
-	let parish_filter = filters.parroquia_id;
-	if (session.role === "admin_parroquia") parish_filter = session.parish_id ?? -1;
-	let from = "FROM usuarios u LEFT JOIN parroquias p ON p.id = u.parroquia_id";
-	let role_columns = "u.rol, u.parroquia_id, u.principal";
-	if (Number.isInteger(parish_filter)) {
-		from = "FROM usuarios u JOIN membresias m ON m.usuario_id = u.id AND m.parroquia_id = ? LEFT JOIN parroquias p ON p.id = m.parroquia_id";
-		role_columns = "m.rol, m.parroquia_id, m.principal";
-		values.push(parish_filter);
-	}
-	for (const column of [
+function em(e, t, n) {
+	Kp(t);
+	let r = [], i = [], a = n.parroquia_id;
+	t.role === "admin_parroquia" && (a = t.parish_id ?? -1);
+	let o = "FROM usuarios u LEFT JOIN parroquias p ON p.id = u.parroquia_id", s = "u.rol, u.parroquia_id, u.principal";
+	Number.isInteger(a) && (o = "FROM usuarios u JOIN membresias m ON m.usuario_id = u.id AND m.parroquia_id = ? LEFT JOIN parroquias p ON p.id = m.parroquia_id", s = "m.rol, m.parroquia_id, m.principal", i.push(a));
+	for (let e of [
 		"nombres",
 		"apellido_paterno",
 		"apellido_materno"
 	]) {
-		const text = filters[column];
-		if (!text) continue;
-		conditions.push(`u.${SORT_COLUMNS[column]} LIKE ?`);
-		values.push(`%${text}%`);
+		let t = n[e];
+		t && (r.push(`u.${Wp[e]} LIKE ?`), i.push(`%${t}%`));
 	}
-	let where = "";
-	if (conditions.length > 0) where = "WHERE " + conditions.join(" AND ");
-	const page = page_of(filters, db.prepare(`SELECT COUNT(*) AS total ${from} ${where}`).get(...values).total);
-	const sort_column = SORT_COLUMNS[filters.orden ?? "nombres"] ?? SORT_COLUMNS.nombres;
-	const rows = db.prepare(`SELECT u.id, u.username, ${role_columns}, u.parroquia_id AS parroquia_origen_id,
-				u.nombre, u.apellido_paterno, u.apellido_materno, u.activo, ${parish_label_sql("p")} AS parroquia_nombre
-			 ${from}
-			 ${where}
-			 ORDER BY u.${sort_column} ${sort_direction(filters)}, u.id
-			 LIMIT ? OFFSET ?`).all(...values, 20, page.offset);
-	for (const row of rows) row.parroquias_adicionales = read_additional_parishes(db, row.id);
+	let c = "";
+	r.length > 0 && (c = "WHERE " + r.join(" AND "));
+	let l = De(n, e.prepare(`SELECT COUNT(*) AS total ${o} ${c}`).get(...i).total), u = Wp[n.orden ?? "nombres"] ?? Wp.nombres, d = e.prepare(`SELECT u.id, u.username, ${s}, u.parroquia_id AS parroquia_origen_id,
+				u.nombre, u.apellido_paterno, u.apellido_materno, u.activo, ${Vr("p")} AS parroquia_nombre
+			 ${o}
+			 ${c}
+			 ORDER BY u.${u} ${Oe(n)}, u.id
+			 LIMIT ? OFFSET ?`).all(...i, 20, l.offset);
+	for (let t of d) t.parroquias_adicionales = $p(e, t.id);
 	return {
-		resultados: rows,
-		total_paginas: page.total_pages
+		resultados: d,
+		total_paginas: l.total_pages
 	};
 }
-async function create_user(db, session, user) {
-	check_can_manage(session);
-	const names = clean_names(user);
-	const username = clean_text(user?.username) ?? "";
-	const password = typeof user?.password === "string" ? user.password : "";
-	const role = user?.rol ?? "usuario";
-	if (!USERNAME_PATTERN.test(username)) throw new ServiceError("El nombre de usuario debe tener entre 3 y 50 caracteres: letras, números, punto, guion o guion bajo.", 400);
-	check_password(password, true);
-	if (!is_role(role)) throw new ServiceError("El rol no es válido.", 400);
-	let parish_id = null;
-	if (role !== "admin_general") parish_id = session.role === "admin_parroquia" ? session.parish_id : Number.isInteger(user.parroquia_id) ? user.parroquia_id : null;
-	const target = {
-		rol: role,
-		parroquia_id: parish_id
-	};
-	const parish_error = role_parish_error(target);
-	if (parish_error) throw new ServiceError(parish_error, 400);
-	const reason = cannot_create(actor_of(db, session), target);
-	if (reason) throw new ServiceError(reason, 403);
-	if (parish_id !== null && !db.prepare("SELECT 1 FROM parroquias WHERE id = ? AND activa = 1").get(parish_id)) throw new ServiceError("La parroquia seleccionada no existe.", 400);
-	if (db.prepare("SELECT 1 FROM usuarios WHERE username = ? COLLATE NOCASE").get(username)) throw new ServiceError("Ese nombre de usuario ya existe.", 409);
-	const hash = await create_server_hash(password);
-	const client_id = crypto.randomUUID();
-	return db.transaction(() => {
-		const lowest = db.prepare("SELECT MIN(id) FROM usuarios").pluck().get();
-		const provisional_id = Math.min(lowest ?? 0, 0) - 1;
-		add_to_queue(db, "usuario", client_id, null);
-		db.prepare(`INSERT INTO usuarios (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo, principal)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`).run(provisional_id, client_id, parish_id, username, role, names.nombre, names.apellido_paterno, names.apellido_materno, becomes_principal(db, role, parish_id));
-		save_password(db, provisional_id, hash);
-		add_staff_history(db, session, "usuario", client_id, parish_id, "creado", `${ROLE_NAMES[role]}: ${username}`);
-		return provisional_id;
+async function tm(e, t, n) {
+	Kp(t);
+	let r = Zp(n), i = z(n?.username) ?? "", a = typeof n?.password == "string" ? n.password : "", o = n?.rol ?? "usuario";
+	if (!Mp.test(i)) throw new R("El nombre de usuario debe tener entre 3 y 50 caracteres: letras, números, punto, guion o guion bajo.", 400);
+	if (Xp(a, !0), !Pp(o)) throw new R("El rol no es válido.", 400);
+	let s = null;
+	o !== "admin_general" && (s = t.role === "admin_parroquia" ? t.parish_id : Number.isInteger(n.parroquia_id) ? n.parroquia_id : null);
+	let c = {
+		rol: o,
+		parroquia_id: s
+	}, l = Fp(c);
+	if (l) throw new R(l, 400);
+	let u = Lp(qp(e, t), c);
+	if (u) throw new R(u, 403);
+	if (s !== null && !e.prepare("SELECT 1 FROM parroquias WHERE id = ? AND activa = 1").get(s)) throw new R("La parroquia seleccionada no existe.", 400);
+	if (e.prepare("SELECT 1 FROM usuarios WHERE username = ? COLLATE NOCASE").get(i)) throw new R("Ese nombre de usuario ya existe.", 409);
+	let d = await Sn(a), f = crypto.randomUUID();
+	return e.transaction(() => {
+		let n = e.prepare("SELECT MIN(id) FROM usuarios").pluck().get(), a = Math.min(n ?? 0, 0) - 1;
+		return ft(e, "usuario", f, null), e.prepare("INSERT INTO usuarios (id, client_id, parroquia_id, username, rol, nombre, apellido_paterno, apellido_materno, activo, principal)\n			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)").run(a, f, s, i, o, r.nombre, r.apellido_paterno, r.apellido_materno, Yp(e, o, s)), Qp(e, a, d), cr(e, t, "usuario", f, s, "creado", `${Gp[o]}: ${i}`), a;
 	})();
 }
-function username_change(db, id, value) {
-	const username = clean_text(value);
-	const current = db.prepare("SELECT username FROM usuarios WHERE id = ?").pluck().get(id);
-	if (!username || username === current) return null;
-	if (id > 0) throw new ServiceError("El nombre de usuario no se puede cambiar: la cuenta ya está en el servidor.", 400);
-	if (!USERNAME_PATTERN.test(username)) throw new ServiceError("El nombre de usuario debe tener entre 3 y 50 caracteres: letras, números, punto, guion o guion bajo.", 400);
-	if (db.prepare("SELECT 1 FROM usuarios WHERE username = ? COLLATE NOCASE AND id <> ?").get(username, id)) throw new ServiceError("Ese nombre de usuario ya existe.", 409);
-	return username;
+function nm(e, t, n) {
+	let r = z(n), i = e.prepare("SELECT username FROM usuarios WHERE id = ?").pluck().get(t);
+	if (!r || r === i) return null;
+	if (t > 0) throw new R("El nombre de usuario no se puede cambiar: la cuenta ya está en el servidor.", 400);
+	if (!Mp.test(r)) throw new R("El nombre de usuario debe tener entre 3 y 50 caracteres: letras, números, punto, guion o guion bajo.", 400);
+	if (e.prepare("SELECT 1 FROM usuarios WHERE username = ? COLLATE NOCASE AND id <> ?").get(r, t)) throw new R("Ese nombre de usuario ya existe.", 409);
+	return r;
 }
-async function update_user(db, session, user) {
-	const id = positive_or_provisional_id(user?.id);
-	if (id !== session.user_id) check_can_manage(session);
-	const names = clean_names(user);
-	const password = typeof user.password === "string" ? user.password : "";
-	check_password(password, false);
-	const target = read_target(db, session, id);
-	const reason = cannot_modify(actor_of(db, session), target);
-	if (reason) throw new ServiceError(reason, 403);
-	const hash = password ? await create_server_hash(password) : null;
-	const new_username = username_change(db, id, user?.username);
-	const before = db.prepare("SELECT parroquia_id, username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(id);
-	const detail = changes_text([
+async function rm(e, t, n) {
+	let r = pm(n?.id);
+	r !== t.user_id && Kp(t);
+	let i = Zp(n), a = typeof n.password == "string" ? n.password : "";
+	Xp(a, !1);
+	let o = Jp(e, t, r), s = Rp(qp(e, t), o);
+	if (s) throw new R(s, 403);
+	let c = a ? await Sn(a) : null, l = nm(e, r, n?.username), u = e.prepare("SELECT parroquia_id, username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(r), d = sr([
 		{
 			label: "Nombre de usuario",
-			before: before.username,
-			after: new_username ?? before.username
+			before: u.username,
+			after: l ?? u.username
 		},
 		{
 			label: "Nombre",
-			before: before.nombre,
-			after: names.nombre
+			before: u.nombre,
+			after: i.nombre
 		},
 		{
 			label: "Apellido paterno",
-			before: before.apellido_paterno,
-			after: names.apellido_paterno
+			before: u.apellido_paterno,
+			after: i.apellido_paterno
 		},
 		{
 			label: "Apellido materno",
-			before: before.apellido_materno,
-			after: names.apellido_materno
+			before: u.apellido_materno,
+			after: i.apellido_materno
 		}
 	]);
-	db.transaction(() => {
-		add_to_queue(db, "usuario", target.client_id, target.version);
-		db.prepare("UPDATE usuarios SET nombre = ?, apellido_paterno = ?, apellido_materno = ? WHERE id = ?").run(names.nombre, names.apellido_paterno, names.apellido_materno, id);
-		if (detail) add_staff_history(db, session, "usuario", target.client_id, before.parroquia_id, "editado", detail);
-		if (hash) {
-			save_password(db, id, hash);
-			add_staff_history(db, session, "usuario", target.client_id, before.parroquia_id, "contrasena");
-		}
-		if (new_username) {
-			db.prepare("UPDATE usuarios SET username = ? WHERE id = ?").run(new_username, id);
-			db.prepare(`UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE entidad = 'usuario' AND client_id = ? AND estado = 'rechazado'`).run(target.client_id);
-		}
+	e.transaction(() => {
+		ft(e, "usuario", o.client_id, o.version), e.prepare("UPDATE usuarios SET nombre = ?, apellido_paterno = ?, apellido_materno = ? WHERE id = ?").run(i.nombre, i.apellido_paterno, i.apellido_materno, r), d && cr(e, t, "usuario", o.client_id, u.parroquia_id, "editado", d), c && (Qp(e, r, c), cr(e, t, "usuario", o.client_id, u.parroquia_id, "contrasena")), l && (e.prepare("UPDATE usuarios SET username = ? WHERE id = ?").run(l, r), e.prepare("UPDATE sync_cola SET estado = 'pendiente', motivo = NULL WHERE entidad = 'usuario' AND client_id = ? AND estado = 'rechazado'").run(o.client_id));
 	})();
 }
-function read_own_account(db, session) {
-	return db.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(session.user_id);
+function im(e, t) {
+	return e.prepare("SELECT username, nombre, apellido_paterno, apellido_materno FROM usuarios WHERE id = ?").get(t.user_id);
 }
-async function update_own_account(db, session, changes) {
-	const current = typeof changes?.password_actual === "string" ? changes.password_actual : "";
-	const verifier = db.prepare("SELECT verificador FROM credenciales_locales WHERE usuario_id = ?").pluck().get(session.user_id);
-	if (!verifier || !await matches_verifier(current, verifier)) throw new ServiceError("La contraseña actual no es correcta.", 400);
-	const account = db.prepare("SELECT rol, parroquia_id FROM usuarios WHERE id = ?").get(session.user_id);
-	await update_user(db, session, {
-		id: session.user_id,
+async function am(e, t, n) {
+	let r = typeof n?.password_actual == "string" ? n.password_actual : "", i = e.prepare("SELECT verificador FROM credenciales_locales WHERE usuario_id = ?").pluck().get(t.user_id);
+	if (!i || !await wn(r, i)) throw new R("La contraseña actual no es correcta.", 400);
+	let a = e.prepare("SELECT rol, parroquia_id FROM usuarios WHERE id = ?").get(t.user_id);
+	await rm(e, t, {
+		id: t.user_id,
 		username: "",
-		rol: account.rol,
-		parroquia_id: account.parroquia_id,
-		nombre: changes.nombre,
-		apellido_paterno: changes.apellido_paterno,
-		apellido_materno: changes.apellido_materno,
-		password: changes.password
+		rol: a.rol,
+		parroquia_id: a.parroquia_id,
+		nombre: n.nombre,
+		apellido_paterno: n.apellido_paterno,
+		apellido_materno: n.apellido_materno,
+		password: n.password
 	});
 }
-async function save_own_account(db, session, changes) {
-	await sync_now();
-	if (get_sync_status().modo !== "en-linea") throw new ServiceError("Cambiar los datos de su cuenta necesita conexión a internet.", 503);
-	await update_own_account(db, session, changes);
-	await wait_for_sync();
-	await sync_now();
-	const pending = db.prepare("SELECT password_hash_pendiente FROM usuarios WHERE id = ?").pluck().get(session.user_id);
-	if (changes.password && !pending) update_saved_password(changes.password);
+async function om(e, t, n) {
+	if (await J(), Qi().modo !== "en-linea") throw new R("Cambiar los datos de su cuenta necesita conexión a internet.", 503);
+	await am(e, t, n), await Zi(), await J();
+	let r = e.prepare("SELECT password_hash_pendiente FROM usuarios WHERE id = ?").pluck().get(t.user_id);
+	n.password && !r && Zr(n.password);
 }
-function toggle_user_active(db, session, user_id) {
-	check_can_manage(session);
-	if (user_id === session.user_id) throw new ServiceError("No puede deshabilitar su propia cuenta.", 400);
-	const target = read_target(db, session, user_id);
-	const reason = cannot_modify(actor_of(db, session), target);
-	if (reason) throw new ServiceError(reason, 403);
-	const disable_reason = target.activo === 1 ? cannot_disable(target) : null;
-	if (disable_reason) throw new ServiceError(disable_reason, 400);
-	db.transaction(() => {
-		add_to_queue(db, "usuario", target.client_id, target.version);
-		db.prepare("UPDATE usuarios SET activo = NOT activo WHERE id = ?").run(user_id);
-		const origin = db.prepare("SELECT parroquia_id FROM usuarios WHERE id = ?").pluck().get(user_id);
-		add_staff_history(db, session, "usuario", target.client_id, origin, target.activo === 1 ? "deshabilitado" : "habilitado");
-		if (target.activo === 1) db.prepare("DELETE FROM credenciales_locales WHERE usuario_id = ?").run(user_id);
+function sm(e, t, n) {
+	if (Kp(t), n === t.user_id) throw new R("No puede deshabilitar su propia cuenta.", 400);
+	let r = Jp(e, t, n), i = Rp(qp(e, t), r);
+	if (i) throw new R(i, 403);
+	let a = r.activo === 1 ? zp(r) : null;
+	if (a) throw new R(a, 400);
+	e.transaction(() => {
+		ft(e, "usuario", r.client_id, r.version), e.prepare("UPDATE usuarios SET activo = NOT activo WHERE id = ?").run(n);
+		let i = e.prepare("SELECT parroquia_id FROM usuarios WHERE id = ?").pluck().get(n);
+		cr(e, t, "usuario", r.client_id, i, r.activo === 1 ? "deshabilitado" : "habilitado"), r.activo === 1 && e.prepare("DELETE FROM credenciales_locales WHERE usuario_id = ?").run(n);
 	})();
 }
-async function on_server(db, username, offline_message, action) {
-	if (typeof username !== "string" || !db.prepare("SELECT 1 FROM usuarios WHERE username = ?").get(username)) throw new ServiceError(NOT_FOUND, 404);
-	await sync_now();
-	const server_id = db.prepare("SELECT id FROM usuarios WHERE username = ?").pluck().get(username);
-	const token = current_session()?.token;
-	if (!token || server_id < 0) throw new ServiceError(offline_message, 503);
-	await action(server_id, token);
-	await sync_now();
+async function cm(e, t, n, r) {
+	if (typeof t != "string" || !e.prepare("SELECT 1 FROM usuarios WHERE username = ?").get(t)) throw new R(Hp, 404);
+	await J();
+	let i = e.prepare("SELECT id FROM usuarios WHERE username = ?").pluck().get(t), a = Jr()?.token;
+	if (!a || i < 0) throw new R(n, 503);
+	await r(i, a), await J();
 }
-async function make_principal(db, session, username, parish_id = null) {
-	check_can_manage(session);
-	let parish = session.role === "admin_general" ? null : session.parish_id;
-	if (Number.isInteger(parish_id)) parish = parish_id;
-	await on_server(db, username, "Pasar la marca de principal necesita conexión a internet: la cuenta tiene que estar en el servidor.", async (server_id, token) => {
-		await remote_request(`/api/users/${server_id}/make-principal`, {
+async function lm(e, t, n, r = null) {
+	Kp(t);
+	let i = t.role === "admin_general" ? null : t.parish_id;
+	Number.isInteger(r) && (i = r), await cm(e, n, "Pasar la marca de principal necesita conexión a internet: la cuenta tiene que estar en el servidor.", async (e, t) => {
+		await q(`/api/users/${e}/make-principal`, {
 			method: "PATCH",
-			token,
-			body: { parroquia_id: parish }
+			token: t,
+			body: { parroquia_id: i }
 		});
 	});
 }
-function check_parish_change(db, session, user_id, parish_id) {
-	const target = read_target(db, session, positive_or_provisional_id(user_id));
-	const reason = cannot_change_parishes(actor_of(db, session), target);
-	if (reason) throw new ServiceError(reason, 403);
-	if (!Number.isInteger(parish_id)) throw new ServiceError("Debe seleccionar una parroquia.", 400);
+function um(e, t, n, r) {
+	let i = Jp(e, t, pm(n)), a = Bp(qp(e, t), i);
+	if (a) throw new R(a, 403);
+	if (!Number.isInteger(r)) throw new R("Debe seleccionar una parroquia.", 400);
 	return {
-		username: db.prepare("SELECT username FROM usuarios WHERE id = ?").pluck().get(target.id),
-		parish_id
+		username: e.prepare("SELECT username FROM usuarios WHERE id = ?").pluck().get(i.id),
+		parish_id: r
 	};
 }
-async function set_parish(db, session, user_id, parish_id, role) {
-	const checked = check_parish_change(db, session, user_id, parish_id);
-	await on_server(db, checked.username, PARISHES_NEED_INTERNET, async (server_id, token) => {
-		await remote_request(`/api/users/${server_id}/parishes/${checked.parish_id}`, {
+async function dm(e, t, n, r, i) {
+	let a = um(e, t, n, r);
+	await cm(e, a.username, Up, async (e, t) => {
+		await q(`/api/users/${e}/parishes/${a.parish_id}`, {
 			method: "PUT",
-			token,
-			body: { rol: role }
+			token: t,
+			body: { rol: i }
 		});
 	});
 }
-async function remove_parish(db, session, user_id, parish_id) {
-	const checked = check_parish_change(db, session, user_id, parish_id);
-	await on_server(db, checked.username, PARISHES_NEED_INTERNET, async (server_id, token) => {
-		await remote_request(`/api/users/${server_id}/parishes/${checked.parish_id}`, {
+async function fm(e, t, n, r) {
+	let i = um(e, t, n, r);
+	await cm(e, i.username, Up, async (e, t) => {
+		await q(`/api/users/${e}/parishes/${i.parish_id}`, {
 			method: "DELETE",
-			token
+			token: t
 		});
 	});
 }
-function positive_or_provisional_id(value) {
-	if (!Number.isInteger(value) || value === 0) throw new ServiceError(NOT_FOUND, 404);
-	return value;
+function pm(e) {
+	if (!Number.isInteger(e) || e === 0) throw new R(Hp, 404);
+	return e;
 }
-var user_routes = {
-	"users.search": (filters, { db, session }) => {
-		return search_users(db, session, filters ?? {});
+var mm = {
+	"users.search": (e, { db: t, session: n }) => em(t, n, e ?? {}),
+	"users.create": async (e, { db: t, session: n }) => {
+		let r = await tm(t, n, e);
+		return J(), { id: r };
 	},
-	"users.create": async (user, { db, session }) => {
-		const id = await create_user(db, session, user);
-		sync_now();
-		return { id };
-	},
-	"users.update": async (user, { db, session }) => {
-		await update_user(db, session, user);
-		sync_now();
-		return { success: true };
-	},
-	"users.toggleActive": (payload, { db, session }) => {
-		toggle_user_active(db, session, positive_or_provisional_id(payload?.id));
-		sync_now();
-		return { success: true };
-	},
-	"users.makePrincipal": async (payload, { db, session }) => {
-		await make_principal(db, session, payload?.username, payload?.parroquia_id ?? null);
-		return { success: true };
-	},
-	"users.setParish": async (payload, { db, session }) => {
-		await set_parish(db, session, payload?.id, payload?.parroquia_id, payload?.rol);
-		return { success: true };
-	},
-	"users.removeParish": async (payload, { db, session }) => {
-		await remove_parish(db, session, payload?.id, payload?.parroquia_id);
-		return { success: true };
-	},
-	"users.me": (_payload, { db, session }) => {
-		return {
-			principal: can_manage_users(session.role) && actor_of(db, session).principal,
-			cuenta: read_own_account(db, session)
-		};
-	},
-	"users.updateOwn": async (changes, { db, session }) => {
-		await save_own_account(db, session, changes);
-		return { success: true };
-	}
+	"users.update": async (e, { db: t, session: n }) => (await rm(t, n, e), J(), { success: !0 }),
+	"users.toggleActive": (e, { db: t, session: n }) => (sm(t, n, pm(e?.id)), J(), { success: !0 }),
+	"users.makePrincipal": async (e, { db: t, session: n }) => (await lm(t, n, e?.username, e?.parroquia_id ?? null), { success: !0 }),
+	"users.setParish": async (e, { db: t, session: n }) => (await dm(t, n, e?.id, e?.parroquia_id, e?.rol), { success: !0 }),
+	"users.removeParish": async (e, { db: t, session: n }) => (await fm(t, n, e?.id, e?.parroquia_id), { success: !0 }),
+	"users.me": (e, { db: t, session: n }) => ({
+		principal: Vp(n.role) && qp(t, n).principal,
+		cuenta: im(t, n)
+	}),
+	"users.updateOwn": async (e, { db: t, session: n }) => (await om(t, n, e), { success: !0 })
 };
 //#endregion
 //#region electron/main/utils/middleware.ts
-async function run(routes, public_routes, method, payload) {
-	if (Object.hasOwn(public_routes, method)) return public_routes[method](payload);
-	if (!Object.hasOwn(routes, method)) throw new ServiceError("Operación no reconocida.", 404);
-	const context = {
-		session: require_session(),
-		db: get_database(),
-		user_data_folder: app.getPath("userData")
+async function hm(e, t, r, i) {
+	if (Object.hasOwn(t, r)) return t[r](i);
+	if (!Object.hasOwn(e, r)) throw new R("Operación no reconocida.", 404);
+	let a = {
+		session: qr(),
+		db: W(),
+		user_data_folder: n.getPath("userData")
 	};
-	return routes[method](payload, context);
+	return e[r](i, a);
 }
-function listen(routes, public_routes) {
-	ipcMain.handle(LOCAL_REQUEST_CHANNEL, async (_event, method, payload) => {
+function gm(e, t) {
+	i.handle(zr, async (n, r, i) => {
 		try {
 			return {
-				ok: true,
-				data: await run(routes, public_routes, method, payload)
+				ok: !0,
+				data: await hm(e, t, r, i)
 			};
-		} catch (error$3) {
-			if (error$3 instanceof ServiceError) return {
-				ok: false,
-				message: error$3.message,
-				status: error$3.status
-			};
-			error(`Error en ${method}:`, error$3);
-			return {
-				ok: false,
+		} catch (e) {
+			return e instanceof R ? {
+				ok: !1,
+				message: e.message,
+				status: e.status
+			} : (dn(`Error en ${r}:`, e), {
+				ok: !1,
 				message: "Ocurrió un error inesperado.",
 				status: 500
-			};
+			});
 		}
 	});
 }
 //#endregion
 //#region electron/main/app.ts
-function register_routes() {
-	listen({
-		...session_routes,
-		...parish_routes,
-		...minister_routes,
-		...sacrament_routes,
-		...duplicate_routes,
-		...statistics_routes,
-		...sacrament_index_routes,
-		...sync_routes,
-		...user_routes,
-		...request_routes,
-		...legacy_import_routes,
-		...package_routes,
-		...backup_routes,
-		...modification_routes
+function _m() {
+	gm({
+		...Wa,
+		...Hf,
+		...If,
+		...hp,
+		...ss,
+		...Ap,
+		...Xf,
+		...jp,
+		...mm,
+		...ln,
+		...Ef,
+		...ro,
+		...jo,
+		...qo
 	}, {
-		...login_routes,
-		...package_public_routes,
-		...backup_public_routes,
-		...server_routes
+		...Ga,
+		...no,
+		...Mo,
+		...Uf
 	});
 }
-function setup() {
-	ipcMain.handle("app:get-version", () => app.getVersion());
-	register_routes();
+function vm() {
+	i.handle("app:get-version", () => n.getVersion()), _m();
 	try {
-		open_at_startup();
-	} catch (error$1) {
-		error("No se pudo abrir la base local:", error$1);
+		nr();
+	} catch (e) {
+		dn("No se pudo abrir la base local:", e);
 	}
-	load_bundled_package();
+	eo();
 }
-async function finish_pending_sync() {
-	stop_auto_sync();
+async function ym() {
+	Wi();
 	try {
-		await sync_before_quit(QUIT_SYNC_LIMIT_MS);
-	} catch (error$2) {
-		error("No se pudo sincronizar al cerrar:", error$2);
+		await ia(we);
+	} catch (e) {
+		dn("No se pudo sincronizar al cerrar:", e);
 	}
 }
-function shutdown() {
-	close_database();
+function bm() {
+	or();
 }
 //#endregion
 //#region electron/main/index.ts
-var __dirname = path.dirname(fileURLToPath(import.meta.url));
-var VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
-var main_window = null;
-var quit_sync_done = false;
-function create_window() {
-	main_window = new BrowserWindow({
+var xm = s.dirname(c(import.meta.url)), Sm = process.env.VITE_DEV_SERVER_URL, Cm = null, wm = !1;
+function Tm() {
+	if (Cm = new t({
 		width: 1200,
 		height: 800,
 		webPreferences: {
-			preload: path.join(__dirname, "index.mjs"),
-			contextIsolation: true,
-			nodeIntegration: false
+			preload: s.join(xm, "index.mjs"),
+			contextIsolation: !0,
+			nodeIntegration: !1
 		}
-	});
-	if (process.env.PRELATURA_SECOND_SCREEN === "1") {
-		const other_screen = screen.getAllDisplays().find((display) => display.id !== screen.getPrimaryDisplay().id);
-		if (other_screen) main_window.setBounds(other_screen.workArea);
+	}), process.env.PRELATURA_SECOND_SCREEN === "1") {
+		let e = o.getAllDisplays().find((e) => e.id !== o.getPrimaryDisplay().id);
+		e && Cm.setBounds(e.workArea);
 	}
-	main_window.maximize();
-	if (VITE_DEV_SERVER_URL) {
-		main_window.loadURL(VITE_DEV_SERVER_URL);
-		main_window.webContents.openDevTools();
-	} else main_window.loadFile(path.join(__dirname, "../dist/index.html"));
-	main_window.on("closed", () => {
-		main_window = null;
+	Cm.maximize(), Sm ? (Cm.loadURL(Sm), Cm.webContents.openDevTools()) : Cm.loadFile(s.join(xm, "../dist/index.html")), Cm.on("closed", () => {
+		Cm = null;
 	});
 }
-app.whenReady().then(() => {
-	setup();
-	create_window();
-});
-app.on("before-quit", (event) => {
-	if (quit_sync_done) return;
-	event.preventDefault();
-	quit_sync_done = true;
-	finish_pending_sync().finally(() => app.quit());
-});
-app.on("will-quit", shutdown);
-app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") app.quit();
-});
-app.on("activate", () => {
-	if (BrowserWindow.getAllWindows().length === 0) create_window();
+n.whenReady().then(() => {
+	vm(), Tm();
+}), n.on("before-quit", (e) => {
+	wm || (e.preventDefault(), wm = !0, ym().finally(() => n.quit()));
+}), n.on("will-quit", bm), n.on("window-all-closed", () => {
+	process.platform !== "darwin" && n.quit();
+}), n.on("activate", () => {
+	t.getAllWindows().length === 0 && Tm();
 });
 //#endregion
 export {};
